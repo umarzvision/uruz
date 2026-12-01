@@ -28,11 +28,10 @@ if ! gh repo view "$REPO" >/dev/null 2>&1; then
     VIS_FLAG="--private"
   fi
   echo "Создаю репозиторий $REPO ($VIS_FLAG)..."
-  gh repo create "$REPO" "$VIS_FLAG" --source=. --remote=origin --push
-else
-  git remote set-url origin "https://github.com/$REPO.git"
-  git push -u origin main
+  gh repo create "$REPO" "$VIS_FLAG"
 fi
+git remote set-url origin "https://github.com/$REPO.git" 2>/dev/null || git remote add origin "https://github.com/$REPO.git"
+git push -u origin main
 
 echo "Включаю GitHub Pages (Source: GitHub Actions)..."
 gh api -X POST "repos/$REPO/pages" -f build_type=workflow >/dev/null 2>&1 || \

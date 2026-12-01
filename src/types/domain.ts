@@ -1,0 +1,167 @@
+export type UserRole = 'admin' | 'manager' | 'member';
+
+export type ShootStatus =
+  | 'draft'
+  | 'confirmed'
+  | 'today'
+  | 'shot'
+  | 'editing'
+  | 'delivered'
+  | 'cancelled'
+  | 'postponed';
+
+export type ShootPriority = 'high' | 'normal' | 'low';
+export type ShootImportance = 'normal' | 'important' | 'vip';
+
+export interface StatusMeta {
+  id: ShootStatus;
+  label: string;
+  color: string;
+  shortLabel: string;
+}
+
+export const SHOOT_STATUSES: StatusMeta[] = [
+  { id: 'draft', label: 'Черновик', shortLabel: 'Черновик', color: '#94A3B8' },
+  { id: 'confirmed', label: 'Подтверждена', shortLabel: 'Подтв.', color: '#3B82F6' },
+  { id: 'today', label: 'Сегодня / В пути', shortLabel: 'В пути', color: '#F97316' },
+  { id: 'shot', label: 'Отснято', shortLabel: 'Отснято', color: '#8B5CF6' },
+  { id: 'editing', label: 'В монтаже', shortLabel: 'Монтаж', color: '#EAB308' },
+  { id: 'delivered', label: 'Сдано', shortLabel: 'Сдано', color: '#22C55E' },
+  { id: 'cancelled', label: 'Отменена', shortLabel: 'Отмена', color: '#EF4444' },
+  { id: 'postponed', label: 'Перенесена', shortLabel: 'Перенос', color: '#64748B' },
+];
+
+export const PRIORITY_META: Record<ShootPriority, { label: string; color: string }> = {
+  high: { label: 'Высокий', color: '#EF4444' },
+  normal: { label: 'Обычный', color: '#94A3B8' },
+  low: { label: 'Низкий', color: '#3B82F6' },
+};
+
+export const IMPORTANCE_META: Record<ShootImportance, { label: string; color: string; star: boolean }> = {
+  normal: { label: 'Обычная', color: '#94A3B8', star: false },
+  important: { label: 'Важная', color: '#F97316', star: false },
+  vip: { label: 'Ключевой заказчик', color: '#EAB308', star: true },
+};
+
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  person_id?: string | null;
+}
+
+export interface FormatEntity {
+  id: string;
+  name: string;
+  color: string;
+  default_checklist: string[];
+}
+
+export interface ClientEntity {
+  id: string;
+  name: string;
+  normalized_name: string;
+  notes: string;
+}
+
+export interface PersonEntity {
+  id: string;
+  full_name: string;
+  role_label: string;
+  phone: string;
+  is_host: boolean;
+}
+
+export interface ContactEntity {
+  id: string;
+  client_id: string | null;
+  name: string;
+  role: string;
+  phone: string;
+}
+
+export interface CrewMember {
+  person_id?: string | null;
+  name: string;
+  role: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface AttachmentLink {
+  label: string;
+  url: string;
+}
+
+export interface ShootHistoryEntry {
+  id: string;
+  shoot_id: string;
+  changed_by?: string | null;
+  changed_by_name: string;
+  action: string;
+  changes: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Shoot {
+  id: string;
+  format_id: string | null;
+  client_id: string | null;
+  topic: string;
+  host_ids: string[];
+  crew: CrewMember[];
+  address: string;
+  landmark: string;
+  geo?: { lat: number; lng: number } | null;
+  date: string | null; // YYYY-MM-DD in Asia/Dushanbe
+  time_start: string; // HH:MM
+  time_end: string; // HH:MM or ''
+  contact_id: string | null;
+  status: ShootStatus;
+  priority: ShootPriority;
+  importance: ShootImportance;
+  deadline_edit: string | null;
+  checklist: ChecklistItem[];
+  notes: string;
+  attachments: AttachmentLink[];
+  raw_text: string;
+  deleted_at?: string | null;
+  created_by?: string | null;
+  updated_by?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ParsedShootDraft {
+  format: string;
+  formatId: string | null;
+  client: string;
+  clientId: string | null;
+  clientMatchSuggestion?: { id: string; name: string } | null;
+  topic: string;
+  hosts: string[];
+  hostIds: string[];
+  crew: CrewMember[];
+  address: string;
+  landmark: string;
+  date: string | null; // YYYY-MM-DD
+  timeStart: string; // HH:MM
+  timeEnd: string; // HH:MM
+  contactPhone: string; // +992 XX XXX XXXX
+  contactName: string;
+  contactRole: string;
+  contactId: string | null;
+  notes: string;
+  rawText: string;
+  dubiousFields: string[];
+  warnings: string[];
+  usedFallback?: boolean;
+}
+
+export type MapProvider = '2gis' | 'yandex' | 'google';
+export type ThemeMode = 'auto' | 'light' | 'dark';

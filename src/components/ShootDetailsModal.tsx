@@ -1,0 +1,582 @@
+import { useState } from 'preact/hooks';
+import {
+  IMPORTANCE_META,
+  PRIORITY_META,
+  SHOOT_STATUSES,
+  type Shoot,
+  type ShootImportance,
+  type ShootPriority,
+  type ShootStatus,
+} from '../types/domain';
+import { buildMapUrl, MAP_PROVIDERS } from '../lib/maps';
+import { buildTelHref, buildTelegramPhoneHref, buildWhatsAppHref } from '../lib/phone';
+import {
+  buildShootIcs,
+  downloadTextFile,
+  formatShareSummary,
+  getStatusMeta,
+  resolveShootEntities,
+} from '../lib/shootFormatters';
+import { triggerHaptic, useApp } from '../lib/store';
+import { formatRussianDate } from '../lib/time';
+import { Dialog } from './Dialog';
+import type { EntityTarget } from './EntityDrawer';
+
+interface ShootDetailsProps {
+  shoot: Shoot | null;
+  onClose: () => void;
+  onOpenEntity: (target: EntityTarget) => void;
+  onJumpToDate: (dateStr: string) => void;
+  onSelectShoot: (shoot: Shoot) => void;
+  embedded?: boolean;
+}
+
+export function ShootDetailsPanel({
+  shoot,
+  onClose,
+  onOpenEntity,
+  onJumpToDate,
+  onSelectShoot,
+  embedded = false,
+}: ShootDetailsProps) {
+  const {
+    data,
+    mapProvider,
+    setMapProvider,
+    updateShoot,
+    duplicateShoot,
+    deleteShoot,
+    canEditShoots,
+  } = useApp();
+
+  const [showRaw, setShowRaw] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [showPhoneActions, setShowPhoneActions] = useState(false);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [reschedDate, setReschedDate] = useState('');
+  const [reschedTime, setReschedTime] = useState('');
+  const [newCheckItem, setNewCheckItem] = useState('');
+  const [toast, setToast] = useState('');
+
+  if (!shoot) return null;
+
+  const liveShoot = data.shoots.find((s) => s.id === shoot.id) ?? shoot;
+  const resolved = resolveShootEntities(liveShoot, data);
+  const status = getStatusMeta(liveShoot.status);
+  const history = data.history.filter((h) => h.shoot_id === liveShoot.id);
+
+  const flashToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
+  };
+
+  const copyText = async (text: string, msg: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      triggerHaptic(8);
+      flashToast(msg);
+    } catch {
+      flashToast('Не удалось скопировать');
+    }
+  };
+
+  const handleShareSummary = async () => {
+    const summaryText = formatShareSummary(resolved);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: liveShoot.topic, text: summaryText });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    await copyText(summaryText, 'Саммари скопировано');
+  };
+
+  const handleExportIcs = () => {
+    const ics = buildShootIcs(resolved);
+    downloadTextFile(`shoot-${liveShoot.date || 'anjom'}.ics`, ics);
+    flashToast('Файл .ics скачан');
+  };
+
+  const handleToggleChecklist = async (itemId: string) => {
+    const updated = liveShoot.checklist.map((item) =>
+      item.id === itemId ? { ...item, done: !item.done } : item
+    );
+    await updateShoot(liveShoot.id, { checklist: updated }, 'checklist_updated');
+  };
+
+  const handleAddCheckItem = async (e: Event) => {
+    e.preventDefault();
+    if (!newCheckItem.trim()) return;
+    const updated = [
+      ...liveShoot.checklist,
+      { id: `chk-${Date.now()}`, text: newCheckItem.trim(), done: false },
+    ];
+    setNewCheckItem('');
+    await updateShoot(liveShoot.id, { checklist: updated }, 'checklist_updated');
+  };
+
+  const handleRescheduleSubmit = async (e: Event) => {
+    e.preventDefault();
+    await updateShoot(
+      liveShoot.id,
+      {
+        date: reschedDate || liveShoot.date,
+        time_start: reschedTime || liveShoot.time_start,
+        status: 'postponed',
+      },
+      'rescheduled'
+    );
+    setShowReschedule(false);
+    flashToast('Дата обновлена');
+  };
+
+  const body = (
+    <div class="details-wrap">
+      {toast && <div class="inline-toast">{toast}</div>}
+
+      <div class="details-top-badges">
+        {resolved.format ? (
+          <button
+            type="button"
+            class="entity-chip"
+            style={{ '--pill-color': resolved.format.color } as Record<string, string>}
+            onClick={() => onOpenEntity({ kind: 'format', id: resolved.format!.id })}
+          >
+            🎬 {resolved.format.name}
+          </button>
+        ) : (
+          <span class="entity-chip entity-chip--muted">Формат не указан</span>
+        )}
+
+        {resolved.client && (
+          <button
+            type="button"
+            class="entity-chip"
+            onClick={() => onOpenEntity({ kind: 'client', id: resolved.client!.id })}
+          >
+            🏢 {resolved.client.name}
+          </button>
+        )}
+      </div>
+
+      {embedded && <h2 class="details-embedded-title">{liveShoot.topic}</h2>}
+
+      {/* Clickable core entities */}
+      <div class="details-entities">
+        <button
+          type="button"
+          class="detail-entity-row"
+          onClick={() => {
+            if (liveShoot.date) {
+              onJumpToDate(liveShoot.date);
+              if (!embedded) onClose();
+            }
+          }}
+        >
+          <span class="de-icon" aria-hidden="true">📅</span>
+          <span class="de-content">
+            <span class="de-label">Дата и время (Asia/Dushanbe)</span>
+            <span class="de-value">
+              {formatRussianDate(liveShoot.date, { withYear: true, withWeekday: true })}
+              {liveShoot.time_start ? ` · ${liveShoot.time_start}` : ''}
+              {liveShoot.time_end ? `–${liveShoot.time_end}` : ''}
+            </span>
+          </span>
+          <span class="de-arrow" aria-hidden="true">Календарь ›</span>
+        </button>
+
+        {liveShoot.address && (
+          <div class="detail-entity-group">
+            <button
+              type="button"
+              class="detail-entity-row"
+              onClick={() => setShowMapPicker((v) => !v)}
+            >
+              <span class="de-icon" aria-hidden="true">📍</span>
+              <span class="de-content">
+                <span class="de-label">Адрес</span>
+                <span class="de-value">
+                  {liveShoot.address}
+                  {liveShoot.landmark && <span class="meta-muted"> ({liveShoot.landmark})</span>}
+                </span>
+              </span>
+              <span class="de-arrow" aria-hidden="true">Карты ›</span>
+            </button>
+            {showMapPicker && (
+              <div class="sub-action-bar">
+                {MAP_PROVIDERS.map((p) => (
+                  <a
+                    key={p.id}
+                    href={buildMapUrl(liveShoot.address, liveShoot.landmark, p.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class={`btn btn-sm ${mapProvider === p.id ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setMapProvider(p.id)}
+                  >
+                    {p.label}
+                  </a>
+                ))}
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                  onClick={() =>
+                    copyText(
+                      [liveShoot.address, liveShoot.landmark ? `(${liveShoot.landmark})` : '']
+                        .filter(Boolean)
+                        .join(' '),
+                      'Адрес скопирован'
+                    )
+                  }
+                >
+                  Копировать
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {resolved.hosts.length > 0 && (
+          <div class="detail-entity-row detail-entity-row--static">
+            <span class="de-icon" aria-hidden="true">🎙</span>
+            <span class="de-content">
+              <span class="de-label">Ведущие</span>
+              <span class="de-chips">
+                {resolved.hosts.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    class="inline-link-pill"
+                    onClick={() => onOpenEntity({ kind: 'person', id: h.id })}
+                  >
+                    {h.full_name}
+                  </button>
+                ))}
+              </span>
+            </span>
+          </div>
+        )}
+
+        {liveShoot.crew.length > 0 && (
+          <div class="detail-entity-row detail-entity-row--static">
+            <span class="de-icon" aria-hidden="true">🎥</span>
+            <span class="de-content">
+              <span class="de-label">Съёмочная группа</span>
+              <span class="de-value">
+                {liveShoot.crew.map((c) => `${c.role}: ${c.name}`).join(' · ')}
+              </span>
+            </span>
+          </div>
+        )}
+
+        {resolved.contact && (
+          <div class="detail-entity-group">
+            <button
+              type="button"
+              class="detail-entity-row"
+              onClick={() => setShowPhoneActions((v) => !v)}
+            >
+              <span class="de-icon" aria-hidden="true">📞</span>
+              <span class="de-content">
+                <span class="de-label">
+                  Контакт · {[resolved.contact.name, resolved.contact.role].filter(Boolean).join(', ')}
+                </span>
+                <span class="de-value">{resolved.contact.phone || 'Без номера'}</span>
+              </span>
+              <span class="de-arrow" aria-hidden="true">Связаться ›</span>
+            </button>
+            {showPhoneActions && resolved.contact.phone && (
+              <div class="sub-action-bar">
+                <a href={buildTelHref(resolved.contact.phone)} class="btn btn-sm btn-primary">
+                  Позвонить
+                </a>
+                <a
+                  href={buildWhatsAppHref(resolved.contact.phone)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-sm btn-secondary"
+                >
+                  WhatsApp
+                </a>
+                <a
+                  href={buildTelegramPhoneHref(resolved.contact.phone)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-sm btn-secondary"
+                >
+                  Telegram
+                </a>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                  onClick={() => copyText(resolved.contact!.phone, 'Номер скопирован')}
+                >
+                  Копировать
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Status, Priority, Importance */}
+      <div class="details-controls-card">
+        <div class="control-group">
+          <span class="control-label">Статус</span>
+          <div class="pill-scroller">
+            {SHOOT_STATUSES.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                class={`status-choice ${liveShoot.status === st.id ? 'is-active' : ''}`}
+                style={{ '--pill-color': st.color } as Record<string, string>}
+                onClick={() => updateShoot(liveShoot.id, { status: st.id as ShootStatus }, 'status_changed')}
+              >
+                <span class="status-dot" />
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="control-group">
+            <span class="control-label">Приоритет</span>
+            <div class="segmented">
+              {(Object.keys(PRIORITY_META) as ShootPriority[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={!canEditShoots}
+                  class={`seg-btn ${liveShoot.priority === p ? 'is-active' : ''}`}
+                  onClick={() => updateShoot(liveShoot.id, { priority: p }, 'priority_changed')}
+                >
+                  <span class="matrix-dot" style={{ backgroundColor: PRIORITY_META[p].color }} />
+                  {PRIORITY_META[p].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Важность</span>
+            <div class="segmented">
+              {(Object.keys(IMPORTANCE_META) as ShootImportance[]).map((imp) => (
+                <button
+                  key={imp}
+                  type="button"
+                  disabled={!canEditShoots}
+                  class={`seg-btn ${liveShoot.importance === imp ? 'is-active' : ''}`}
+                  onClick={() => updateShoot(liveShoot.id, { importance: imp }, 'importance_changed')}
+                >
+                  {IMPORTANCE_META[imp].star ? '★ VIP' : IMPORTANCE_META[imp].label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Checklist */}
+      <div class="details-block">
+        <h3 class="entity-section-title">Чек-лист</h3>
+        {liveShoot.checklist.length > 0 && (
+          <ul class="checklist-ul">
+            {liveShoot.checklist.map((item) => (
+              <li key={item.id}>
+                <label class={`checklist-item ${item.done ? 'is-done' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={item.done}
+                    onChange={() => handleToggleChecklist(item.id)}
+                  />
+                  <span>{item.text}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form class="inline-add-form" onSubmit={handleAddCheckItem}>
+          <input
+            type="text"
+            value={newCheckItem}
+            onInput={(e) => setNewCheckItem((e.target as HTMLInputElement).value)}
+            placeholder="Добавить пункт чек-листа…"
+          />
+          <button type="submit" class="btn btn-sm btn-secondary">
+            ＋
+          </button>
+        </form>
+      </div>
+
+      {/* Notes */}
+      <div class="details-block">
+        <h3 class="entity-section-title">Примечания</h3>
+        <textarea
+          class="notes-textarea"
+          rows={3}
+          value={liveShoot.notes}
+          onBlur={(e) => {
+            const val = (e.target as HTMLTextAreaElement).value;
+            if (val !== liveShoot.notes) {
+              updateShoot(liveShoot.id, { notes: val }, 'notes_updated');
+            }
+          }}
+          placeholder="Добавить заметку для команды…"
+        />
+      </div>
+
+      {/* Actions */}
+      <div class="details-actions-grid">
+        <button type="button" class="btn btn-sm btn-secondary" onClick={handleShareSummary}>
+          ↗ Поделиться
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportIcs}>
+          📆 В календарь (.ics)
+        </button>
+        {canEditShoots && (
+          <>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              onClick={async () => {
+                const copy = await duplicateShoot(liveShoot);
+                onSelectShoot(copy);
+                flashToast('Создан черновик-копия');
+              }}
+            >
+              ⧉ Дублировать
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              onClick={() => {
+                setReschedDate(liveShoot.date ?? '');
+                setReschedTime(liveShoot.time_start);
+                setShowReschedule((v) => !v);
+              }}
+            >
+              🕒 Перенести
+            </button>
+            {liveShoot.status !== 'cancelled' && (
+              <button
+                type="button"
+                class="btn btn-sm btn-danger-ghost"
+                onClick={() => updateShoot(liveShoot.id, { status: 'cancelled' }, 'cancelled')}
+              >
+                Отменить
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn btn-sm btn-danger-ghost"
+              onClick={async () => {
+                await deleteShoot(liveShoot.id);
+                onClose();
+              }}
+            >
+              Удалить
+            </button>
+          </>
+        )}
+      </div>
+
+      {showReschedule && (
+        <form class="reschedule-box" onSubmit={handleRescheduleSubmit}>
+          <div class="form-grid-2">
+            <div class="field-box">
+              <label for="resched-date">Новая дата</label>
+              <input
+                id="resched-date"
+                type="date"
+                value={reschedDate}
+                onInput={(e) => setReschedDate((e.target as HTMLInputElement).value)}
+              />
+            </div>
+            <div class="field-box">
+              <label for="resched-time">Новое время</label>
+              <input
+                id="resched-time"
+                type="time"
+                value={reschedTime}
+                onInput={(e) => setReschedTime((e.target as HTMLInputElement).value)}
+              />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Сохранить перенос
+          </button>
+        </form>
+      )}
+
+      {/* Raw text & History */}
+      <div class="details-footer-links">
+        {liveShoot.raw_text && (
+          <button type="button" class="btn btn-sm btn-ghost" onClick={() => setShowRaw((v) => !v)}>
+            {showRaw ? 'Скрыть оригинал' : 'Оригинал саммари'}
+          </button>
+        )}
+        <span class="meta-muted">Статус: {status.label}</span>
+      </div>
+
+      {showRaw && liveShoot.raw_text && (
+        <pre class="raw-text-box">{liveShoot.raw_text}</pre>
+      )}
+
+      {history.length > 0 && (
+        <details class="history-details">
+          <summary>История изменений ({history.length})</summary>
+          <ul class="history-list">
+            {history.slice(0, 12).map((h) => (
+              <li key={h.id}>
+                <strong>{h.changed_by_name}</strong> · {formatHistoryAction(h.action)} ·{' '}
+                <span class="meta-muted">
+                  {new Date(h.created_at).toLocaleString('ru-RU', {
+                    timeZone: 'Asia/Dushanbe',
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+
+  if (embedded) {
+    return <div class="details-embedded-card">{body}</div>;
+  }
+
+  return (
+    <Dialog
+      open={Boolean(shoot)}
+      onClose={onClose}
+      title={liveShoot.topic}
+      subtitle={[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
+    >
+      {body}
+    </Dialog>
+  );
+}
+
+function formatHistoryAction(action: string): string {
+  const map: Record<string, string> = {
+    created: 'создал(а) съёмку',
+    created_draft: 'создал(а) черновик',
+    status_changed: 'изменил(а) статус',
+    priority_changed: 'изменил(а) приоритет',
+    importance_changed: 'изменил(а) важность',
+    checklist_updated: 'обновил(а) чек-лист',
+    notes_updated: 'обновил(а) примечания',
+    rescheduled: 'перенёс(ла) съёмку',
+    cancelled: 'отменил(а) съёмку',
+    duplicated: 'дублировал(а) съёмку',
+    deleted: 'удалил(а) съёмку',
+  };
+  return map[action] ?? 'обновил(а)';
+}

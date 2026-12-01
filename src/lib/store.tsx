@@ -1,0 +1,730 @@
+import { createContext, type ComponentChildren } from 'preact';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Session } from '@supabase/supabase-js';
+import type {
+  ClientEntity,
+  ContactEntity,
+  FormatEntity,
+  MapProvider,
+  ParsedShootDraft,
+  PersonEntity,
+  Profile,
+  Shoot,
+  ShootHistoryEntry,
+  ShootImportance,
+  ShootPriority,
+  ShootStatus,
+  ThemeMode,
+} from '../types/domain';
+import { getSavedMapProvider, saveMapProvider } from './maps';
+import { normalizeTjPhone } from './phone';
+import {
+  createSeedData,
+  loadCachedData,
+  loadSyncQueue,
+  normalizeEntityKey,
+  saveCachedData,
+  saveSyncQueue,
+  type CachedWorkspaceData,
+  type SyncQueueItem,
+} from './storage';
+import { getSupabaseClient, isSupabaseConfigured } from './supabase';
+import { applyTheme, getStoredTheme } from './theme';
+import { dushanbeToEpochMs, getDushanbeParts } from './time';
+
+export interface SaveDraftOptions {
+  asDraft?: boolean;
+  mergeClientId?: string | null;
+  status?: ShootStatus;
+  priority?: ShootPriority;
+  importance?: ShootImportance;
+}
+
+interface AppContextValue {
+  data: CachedWorkspaceData;
+  session: Session | null;
+  currentProfile: Profile | null;
+  isDemoMode: boolean;
+  isOnline: boolean;
+  pendingSyncCount: number;
+  isSyncing: boolean;
+  authLoading: boolean;
+  theme: ThemeMode;
+  mapProvider: MapProvider;
+  now: Date;
+  setTheme: (mode: ThemeMode) => void;
+  setMapProvider: (provider: MapProvider) => void;
+  signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithMagicLink: (email: string) => Promise<{ error: string | null }>;
+  signOut: () => Promise<void>;
+  refreshFromRemote: () => Promise<void>;
+  createShootFromDraft: (draft: ParsedShootDraft, opts?: SaveDraftOptions) => Promise<Shoot>;
+  updateShoot: (shootId: string, patch: Partial<Shoot>, historyAction?: string) => Promise<void>;
+  duplicateShoot: (shoot: Shoot) => Promise<Shoot>;
+  deleteShoot: (shootId: string) => Promise<void>;
+  resetDemoData: () => void;
+  canEditShoots: boolean;
+  canManageTeam: boolean;
+  updateMemberRole: (profileId: string, role: Profile['role']) => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+function makeUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export function triggerHaptic(ms = 10): void {
+  try {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function AppProvider({ children }: { children: ComponentChildren }) {
+  const [data, setData] = useState<CachedWorkspaceData>(() => loadCachedData());
+  const [queue, setQueue] = useState<SyncQueueItem[]>(() => loadSyncQueue());
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(() => isSupabaseConfigured());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
+  const [mapProvider, setMapProviderState] = useState<MapProvider>(() => getSavedMapProvider());
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  const supabase = useMemo(() => getSupabaseClient(), []);
+  const isDemoMode = !isSupabaseConfigured();
+
+  // Live ticker every 30s for countdown accuracy
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Theme initialization & cross-tab sync
+  useEffect(() => {
+    applyTheme(theme);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'color-scheme') {
+        const next = getStoredTheme();
+        setThemeState(next);
+        applyTheme(next);
+      }
+    };
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onSystemChange = () => {
+      if (getStoredTheme() === 'auto') applyTheme('auto');
+    };
+    window.addEventListener('storage', onStorage);
+    mq?.addEventListener('change', onSystemChange);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      mq?.removeEventListener('change', onSystemChange);
+    };
+  }, [theme]);
+
+  const setTheme = useCallback((mode: ThemeMode) => {
+    setThemeState(mode);
+    applyTheme(mode);
+  }, []);
+
+  const setMapProvider = useCallback((provider: MapProvider) => {
+    setMapProviderState(provider);
+    saveMapProvider(provider);
+  }, []);
+
+  // Persist local cache
+  useEffect(() => {
+    saveCachedData(data);
+  }, [data]);
+
+  useEffect(() => {
+    saveSyncQueue(queue);
+  }, [queue]);
+
+  // Online/offline listeners
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Supabase Auth session listener
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+    let mounted = true;
+    supabase.auth.getSession().then(({ data: res }) => {
+      if (!mounted) return;
+      setSession(res.session ?? null);
+      setAuthLoading(false);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted) return;
+      setSession(nextSession);
+      setAuthLoading(false);
+    });
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  const refreshFromRemote = useCallback(async () => {
+    if (!supabase || !session || !navigator.onLine) return;
+    setIsSyncing(true);
+    try {
+      const [formatsRes, clientsRes, peopleRes, contactsRes, shootsRes, historyRes, profilesRes] =
+        await Promise.all([
+          supabase.from('formats').select('*').order('name'),
+          supabase.from('clients').select('*').order('name'),
+          supabase.from('people').select('*').order('full_name'),
+          supabase.from('contacts').select('*').order('name'),
+          supabase.from('shoots').select('*').is('deleted_at', null).order('date', { ascending: true }),
+          supabase.from('shoot_history').select('*').order('created_at', { ascending: false }).limit(200),
+          supabase.from('profiles').select('*').order('full_name'),
+        ]);
+
+      if (shootsRes.error) throw shootsRes.error;
+
+      setData({
+        formats: (formatsRes.data ?? []) as FormatEntity[],
+        clients: (clientsRes.data ?? []) as ClientEntity[],
+        people: (peopleRes.data ?? []) as PersonEntity[],
+        contacts: (contactsRes.data ?? []) as ContactEntity[],
+        shoots: (shootsRes.data ?? []) as Shoot[],
+        history: (historyRes.data ?? []) as ShootHistoryEntry[],
+        profiles: (profilesRes.data ?? []) as Profile[],
+        lastSyncedAt: new Date().toISOString(),
+      });
+    } catch {
+      // Keep offline cache silently
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [supabase, session]);
+
+  const flushQueue = useCallback(async () => {
+    if (!supabase || !session || !navigator.onLine || queue.length === 0) return;
+    setIsSyncing(true);
+    const remaining: SyncQueueItem[] = [];
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      try {
+        if (item.op === 'upsert_format') {
+          const { error } = await supabase.from('formats').upsert(item.payload);
+          if (error) throw error;
+        } else if (item.op === 'upsert_client') {
+          const { error } = await supabase.from('clients').upsert(item.payload);
+          if (error) throw error;
+        } else if (item.op === 'upsert_person') {
+          const { error } = await supabase.from('people').upsert(item.payload);
+          if (error) throw error;
+        } else if (item.op === 'upsert_contact') {
+          const { error } = await supabase.from('contacts').upsert(item.payload);
+          if (error) throw error;
+        } else if (item.op === 'upsert_shoot') {
+          const { error } = await supabase.from('shoots').upsert(item.payload);
+          if (error) throw error;
+        } else if (item.op === 'add_history') {
+          const { error } = await supabase.from('shoot_history').insert(item.payload);
+          if (error) throw error;
+        }
+      } catch {
+        remaining.push(...queue.slice(i));
+        break;
+      }
+    }
+    setQueue(remaining);
+    setIsSyncing(false);
+    if (remaining.length === 0) {
+      await refreshFromRemote();
+    }
+  }, [supabase, session, queue, refreshFromRemote]);
+
+  // Flush queue on reconnect + initial sync + Realtime subscriptions
+  const flushingRef = useRef(false);
+  useEffect(() => {
+    if (!supabase || !session) return;
+    if (isOnline && queue.length > 0 && !flushingRef.current) {
+      flushingRef.current = true;
+      flushQueue().finally(() => {
+        flushingRef.current = false;
+      });
+    } else if (isOnline) {
+      refreshFromRemote();
+    }
+  }, [supabase, session, isOnline, queue.length, flushQueue, refreshFromRemote]);
+
+  useEffect(() => {
+    if (!supabase || !session) return;
+    const channel = supabase
+      .channel('anjom-team-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shoots' }, () => {
+        refreshFromRemote();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, () => {
+        refreshFromRemote();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'formats' }, () => {
+        refreshFromRemote();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, () => {
+        refreshFromRemote();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, () => {
+        refreshFromRemote();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase, session, refreshFromRemote]);
+
+  const currentProfile = useMemo<Profile | null>(() => {
+    if (isDemoMode) {
+      return data.profiles[0] ?? {
+        id: '00000000-0000-4000-8000-000000000001',
+        email: 'demo@ustokhona.tj',
+        full_name: 'Демо-администратор',
+        role: 'admin',
+      };
+    }
+    if (!session?.user) return null;
+    return (
+      data.profiles.find((p) => p.id === session.user.id) ?? {
+        id: session.user.id,
+        email: session.user.email ?? '',
+        full_name:
+          (session.user.user_metadata?.full_name as string) ||
+          (session.user.email?.split('@')[0] ?? 'Сотрудник'),
+        role: 'manager',
+      }
+    );
+  }, [isDemoMode, data.profiles, session]);
+
+  const enqueueAndSync = useCallback(
+    async (items: SyncQueueItem[]) => {
+      if (!supabase || !session) return;
+      if (!navigator.onLine) {
+        setQueue((prev) => [...prev, ...items]);
+        return;
+      }
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        try {
+          if (item.op === 'upsert_format') {
+            const { error } = await supabase.from('formats').upsert(item.payload);
+            if (error) throw error;
+          } else if (item.op === 'upsert_client') {
+            const { error } = await supabase.from('clients').upsert(item.payload);
+            if (error) throw error;
+          } else if (item.op === 'upsert_person') {
+            const { error } = await supabase.from('people').upsert(item.payload);
+            if (error) throw error;
+          } else if (item.op === 'upsert_contact') {
+            const { error } = await supabase.from('contacts').upsert(item.payload);
+            if (error) throw error;
+          } else if (item.op === 'upsert_shoot') {
+            const { error } = await supabase.from('shoots').upsert(item.payload);
+            if (error) throw error;
+          } else if (item.op === 'add_history') {
+            const { error } = await supabase.from('shoot_history').insert(item.payload);
+            if (error) throw error;
+          }
+        } catch {
+          setQueue((prev) => [...prev, ...items.slice(i)]);
+          break;
+        }
+      }
+    },
+    [supabase, session]
+  );
+
+  const createShootFromDraft = useCallback(
+    async (draft: ParsedShootDraft, opts: SaveDraftOptions = {}): Promise<Shoot> => {
+      const nowIso = new Date().toISOString();
+      const syncBatch: SyncQueueItem[] = [];
+      let nextFormats = data.formats;
+      let nextClients = data.clients;
+      let nextPeople = data.people;
+      let nextContacts = data.contacts;
+
+      // 1. Resolve or create Format
+      let formatId = draft.formatId;
+      let checklistFromFormat: string[] = [];
+      if (!formatId && draft.format.trim()) {
+        const existingFmt = nextFormats.find(
+          (f) => normalizeEntityKey(f.name) === normalizeEntityKey(draft.format)
+        );
+        if (existingFmt) {
+          formatId = existingFmt.id;
+          checklistFromFormat = existingFmt.default_checklist;
+        } else {
+          const newFmt: FormatEntity = {
+            id: makeUuid(),
+            name: draft.format.trim(),
+            color: '#F97316',
+            default_checklist: [],
+          };
+          nextFormats = [...nextFormats, newFmt];
+          formatId = newFmt.id;
+          syncBatch.push({ id: makeUuid(), op: 'upsert_format', payload: newFmt, createdAt: nowIso });
+        }
+      } else if (formatId) {
+        checklistFromFormat = nextFormats.find((f) => f.id === formatId)?.default_checklist ?? [];
+      }
+
+      // 2. Resolve or create Client
+      let clientId = opts.mergeClientId ?? draft.clientId;
+      if (!clientId && draft.client.trim()) {
+        const key = normalizeEntityKey(draft.client);
+        const existingCli = nextClients.find((c) => c.normalized_name === key);
+        if (existingCli) {
+          clientId = existingCli.id;
+        } else {
+          const newCli: ClientEntity = {
+            id: makeUuid(),
+            name: draft.client.trim(),
+            normalized_name: key,
+            notes: '',
+          };
+          nextClients = [...nextClients, newCli];
+          clientId = newCli.id;
+          syncBatch.push({ id: makeUuid(), op: 'upsert_client', payload: newCli, createdAt: nowIso });
+        }
+      }
+
+      // 3. Resolve or create Hosts
+      const resolvedHostIds: string[] = [];
+      for (const hName of draft.hosts) {
+        const clean = hName.trim();
+        if (!clean) continue;
+        const key = normalizeEntityKey(clean);
+        const existingPerson = nextPeople.find((p) => normalizeEntityKey(p.full_name) === key);
+        if (existingPerson) {
+          if (!resolvedHostIds.includes(existingPerson.id)) resolvedHostIds.push(existingPerson.id);
+        } else {
+          const newPerson: PersonEntity = {
+            id: makeUuid(),
+            full_name: clean,
+            role_label: 'Ведущий',
+            phone: '',
+            is_host: true,
+          };
+          nextPeople = [...nextPeople, newPerson];
+          resolvedHostIds.push(newPerson.id);
+          syncBatch.push({ id: makeUuid(), op: 'upsert_person', payload: newPerson, createdAt: nowIso });
+        }
+      }
+
+      // 4. Resolve or create Contact
+      let contactId = draft.contactId;
+      const normPhone = normalizeTjPhone(draft.contactPhone);
+      if (!contactId && (normPhone || draft.contactName.trim())) {
+        const existingContact = normPhone
+          ? nextContacts.find((c) => normalizeTjPhone(c.phone) === normPhone)
+          : undefined;
+        if (existingContact) {
+          contactId = existingContact.id;
+        } else {
+          const newContact: ContactEntity = {
+            id: makeUuid(),
+            client_id: clientId,
+            name: draft.contactName.trim() || 'Контакт',
+            role: draft.contactRole.trim(),
+            phone: normPhone,
+          };
+          nextContacts = [...nextContacts, newContact];
+          contactId = newContact.id;
+          syncBatch.push({ id: makeUuid(), op: 'upsert_contact', payload: newContact, createdAt: nowIso });
+        }
+      }
+
+      const todayStr = getDushanbeParts().dateStr;
+      const defaultStatus: ShootStatus = opts.asDraft
+        ? 'draft'
+        : opts.status ?? (draft.date === todayStr ? 'today' : 'confirmed');
+
+      const newShoot: Shoot = {
+        id: makeUuid(),
+        format_id: formatId,
+        client_id: clientId,
+        topic: draft.topic.trim() || 'Без темы (черновик)',
+        host_ids: resolvedHostIds,
+        crew: draft.crew,
+        address: draft.address.trim(),
+        landmark: draft.landmark.trim(),
+        date: draft.date,
+        time_start: draft.timeStart,
+        time_end: draft.timeEnd,
+        contact_id: contactId,
+        status: defaultStatus,
+        priority: opts.priority ?? 'normal',
+        importance: opts.importance ?? 'normal',
+        deadline_edit: null,
+        checklist: checklistFromFormat.map((text, idx) => ({
+          id: `chk-${Date.now()}-${idx}`,
+          text,
+          done: false,
+        })),
+        notes: draft.notes.trim(),
+        attachments: [],
+        raw_text: draft.rawText,
+        deleted_at: null,
+        created_by: currentProfile?.id ?? null,
+        updated_by: currentProfile?.id ?? null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const historyItem: ShootHistoryEntry = {
+        id: makeUuid(),
+        shoot_id: newShoot.id,
+        changed_by: currentProfile?.id ?? null,
+        changed_by_name: currentProfile?.full_name ?? 'Команда',
+        action: opts.asDraft ? 'created_draft' : 'created',
+        changes: {
+          topic: newShoot.topic,
+          status: newShoot.status,
+          date: newShoot.date,
+        },
+        created_at: nowIso,
+      };
+
+      syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: newShoot, createdAt: nowIso });
+      syncBatch.push({ id: makeUuid(), op: 'add_history', payload: historyItem, createdAt: nowIso });
+
+      setData((prev) => ({
+        ...prev,
+        formats: nextFormats,
+        clients: nextClients,
+        people: nextPeople,
+        contacts: nextContacts,
+        shoots: [...prev.shoots, newShoot],
+        history: [historyItem, ...prev.history],
+      }));
+
+      triggerHaptic(12);
+      await enqueueAndSync(syncBatch);
+      return newShoot;
+    },
+    [data.formats, data.clients, data.people, data.contacts, currentProfile, enqueueAndSync]
+  );
+
+  const updateShoot = useCallback(
+    async (shootId: string, patch: Partial<Shoot>, historyAction = 'updated') => {
+      const nowIso = new Date().toISOString();
+      let updatedShoot: Shoot | null = null;
+      const syncBatch: SyncQueueItem[] = [];
+
+      setData((prev) => {
+        const target = prev.shoots.find((s) => s.id === shootId);
+        if (!target) return prev;
+        updatedShoot = {
+          ...target,
+          ...patch,
+          updated_by: currentProfile?.id ?? target.updated_by ?? null,
+          updated_at: nowIso,
+        };
+        const historyItem: ShootHistoryEntry = {
+          id: makeUuid(),
+          shoot_id: shootId,
+          changed_by: currentProfile?.id ?? null,
+          changed_by_name: currentProfile?.full_name ?? 'Команда',
+          action: historyAction,
+          changes: patch as Record<string, unknown>,
+          created_at: nowIso,
+        };
+        syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: updatedShoot, createdAt: nowIso });
+        syncBatch.push({ id: makeUuid(), op: 'add_history', payload: historyItem, createdAt: nowIso });
+        return {
+          ...prev,
+          shoots: prev.shoots.map((s) => (s.id === shootId ? updatedShoot! : s)),
+          history: [historyItem, ...prev.history],
+        };
+      });
+
+      triggerHaptic(8);
+      if (syncBatch.length > 0) {
+        await enqueueAndSync(syncBatch);
+      }
+    },
+    [currentProfile, enqueueAndSync]
+  );
+
+  const duplicateShoot = useCallback(
+    async (shoot: Shoot): Promise<Shoot> => {
+      const nowIso = new Date().toISOString();
+      const copy: Shoot = {
+        ...shoot,
+        id: makeUuid(),
+        topic: `${shoot.topic} (копия)`,
+        status: 'draft',
+        checklist: shoot.checklist.map((item, idx) => ({ ...item, id: `chk-${Date.now()}-${idx}`, done: false })),
+        created_by: currentProfile?.id ?? null,
+        updated_by: currentProfile?.id ?? null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      const historyItem: ShootHistoryEntry = {
+        id: makeUuid(),
+        shoot_id: copy.id,
+        changed_by: currentProfile?.id ?? null,
+        changed_by_name: currentProfile?.full_name ?? 'Команда',
+        action: 'duplicated',
+        changes: { from: shoot.id },
+        created_at: nowIso,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        shoots: [...prev.shoots, copy],
+        history: [historyItem, ...prev.history],
+      }));
+      triggerHaptic(10);
+      await enqueueAndSync([
+        { id: makeUuid(), op: 'upsert_shoot', payload: copy, createdAt: nowIso },
+        { id: makeUuid(), op: 'add_history', payload: historyItem, createdAt: nowIso },
+      ]);
+      return copy;
+    },
+    [currentProfile, enqueueAndSync]
+  );
+
+  const deleteShoot = useCallback(
+    async (shootId: string) => {
+      const nowIso = new Date().toISOString();
+      await updateShoot(shootId, { deleted_at: nowIso }, 'deleted');
+      setData((prev) => ({
+        ...prev,
+        shoots: prev.shoots.filter((s) => s.id !== shootId),
+      }));
+    },
+    [updateShoot]
+  );
+
+  const resetDemoData = useCallback(() => {
+    const fresh = createSeedData();
+    setData(fresh);
+    setQueue([]);
+  }, []);
+
+  const signInWithPassword = useCallback(
+    async (email: string, password: string) => {
+      if (!supabase) return { error: 'Supabase не настроен' };
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      return { error: error ? error.message : null };
+    },
+    [supabase]
+  );
+
+  const signInWithMagicLink = useCallback(
+    async (email: string) => {
+      if (!supabase) return { error: 'Supabase не настроен' };
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
+        },
+      });
+      return { error: error ? error.message : null };
+    },
+    [supabase]
+  );
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setSession(null);
+  }, [supabase]);
+
+  const updateMemberRole = useCallback(
+    async (profileId: string, role: Profile['role']) => {
+      setData((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, role } : p)),
+      }));
+      if (supabase && session) {
+        await supabase.from('profiles').update({ role }).eq('id', profileId);
+      }
+    },
+    [supabase, session]
+  );
+
+  const canEditShoots =
+    isDemoMode || currentProfile?.role === 'admin' || currentProfile?.role === 'manager';
+  const canManageTeam = isDemoMode || currentProfile?.role === 'admin';
+
+  // Sort active shoots chronologically for convenience
+  const sortedData = useMemo<CachedWorkspaceData>(() => {
+    const shoots = [...data.shoots]
+      .filter((s) => !s.deleted_at)
+      .sort((a, b) => {
+        if (!a.date && !b.date) return 0;
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        const ta = dushanbeToEpochMs(a.date, a.time_start || '09:00');
+        const tb = dushanbeToEpochMs(b.date, b.time_start || '09:00');
+        return ta - tb;
+      });
+    return { ...data, shoots };
+  }, [data]);
+
+  const value: AppContextValue = {
+    data: sortedData,
+    session,
+    currentProfile,
+    isDemoMode,
+    isOnline,
+    pendingSyncCount: queue.length,
+    isSyncing,
+    authLoading,
+    theme,
+    mapProvider,
+    now,
+    setTheme,
+    setMapProvider,
+    signInWithPassword,
+    signInWithMagicLink,
+    signOut,
+    refreshFromRemote,
+    createShootFromDraft,
+    updateShoot,
+    duplicateShoot,
+    deleteShoot,
+    resetDemoData,
+    canEditShoots,
+    canManageTeam,
+    updateMemberRole,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

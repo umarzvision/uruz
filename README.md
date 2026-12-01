@@ -1,4 +1,4 @@
-# Anjom (`navbat`) — командный планировщик видеосъёмок
+# Anjom — командный планировщик видеосъёмок
 
 Минималистичное PWA-приложение для команды: вставьте текстовое саммари от заказчика в любом виде — Anjom сам разберёт формат, заказчика, тему, ведущего, дату, время, адрес, ориентир и телефон контакта, а вся команда увидит расписание на телефоне и компьютере в реальном времени.
 
@@ -21,7 +21,7 @@ Supabase бесплатен для команды и даёт базу данн�
 
 1. Перейдите на [supabase.com](https://supabase.com), нажмите **Start your project** и войдите через GitHub.
 2. Нажмите **New project**:
-   - **Name:** `anjom` (или `navbat`)
+   - **Name:** `anjom`
    - **Database Password:** придумайте надёжный пароль и сохраните его.
    - **Region:** выберите ближайший (например, Frankfurt или Singapore).
    - Нажмите **Create new project** и подождите ~2 минуты.
@@ -50,13 +50,13 @@ Supabase бесплатен для команды и даёт базу данн�
 
 > **Важно про URL перенаправления (для Magic Link):**
 > В Supabase перейдите в **Authentication** → **URL Configuration**:
-> - **Site URL:** `https://ustokhona.github.io/navbat/`
-> - **Redirect URLs:** добавьте `https://ustokhona.github.io/navbat/**` и `http://localhost:5173/**`
+> - **Site URL:** `https://ustokhona.github.io/anjom/`
+> - **Redirect URLs:** добавьте `https://ustokhona.github.io/anjom/**` и `http://localhost:5173/**`
 
-### Шаг 3. Разверните фронтенд на GitHub Pages (`ustokhona/navbat`)
+### Шаг 3. Разверните фронтенд на GitHub Pages (`ustokhona/anjom`)
 В репозитории уже настроен автоматический деплой в файле `.github/workflows/deploy.yml`.
 
-1. Загрузите этот код в репозиторий `ustokhona/navbat` на GitHub (ветка `main`).
+1. Загрузите этот код в репозиторий `ustokhona/anjom` на GitHub (ветка `main`).
 2. Откройте репозиторий на GitHub → **Settings** → **Pages**:
    - В разделе **Build and deployment** → **Source** выберите **GitHub Actions**.
 3. Добавьте ключи Supabase в секреты репозитория:
@@ -65,7 +65,7 @@ Supabase бесплатен для команды и даёт базу данн�
    - Добавьте второй секрет: `VITE_SUPABASE_ANON_KEY` = ваш `anon public` ключ из Шага 1.
 4. Перейдите во вкладку **Actions** → выберите **Deploy Anjom PWA to GitHub Pages** → нажмите **Run workflow** (или просто сделайте любой пуш в `main`).
 5. Через 1–2 минуты приложение откроется по адресу:
-   `https://ustokhona.github.io/navbat/`
+   `https://ustokhona.github.io/anjom/`
 
 *(Без настройки секретов приложение тоже работает в локальном Демо-режиме прямо в браузере, а подключить Supabase можно и через экран `••• → Настройки → Подключение к Supabase`.)*
 

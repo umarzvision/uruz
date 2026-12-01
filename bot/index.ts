@@ -15,7 +15,7 @@ import type { ParsedShootDraft } from '../src/types/domain';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
 const SUPABASE_URL = process.env.SUPABASE_URL?.trim() || '';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
-const APP_URL = (process.env.APP_URL?.trim() || 'https://ustokhona.github.io/navbat/').replace(/\/$/, '');
+const APP_URL = (process.env.APP_URL?.trim() || 'https://ustokhona.github.io/anjom/').replace(/\/$/, '');
 const ALLOWED_IDS = new Set(
   (process.env.ALLOWED_TELEGRAM_IDS || '')
     .split(',')

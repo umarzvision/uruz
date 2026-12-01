@@ -35,7 +35,7 @@ jobs:
 
       - name: Build PWA
         env:
-          VITE_BASE_PATH: /navbat/
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build

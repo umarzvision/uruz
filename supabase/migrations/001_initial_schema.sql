@@ -1,4 +1,4 @@
--- Anjom (Navbat) — Portable PostgreSQL / Supabase Schema
+-- Anjom — Portable PostgreSQL / Supabase Schema
 -- Standard Postgres 15+ (no proprietary lock-in; portable to self-hosted Postgres/Supabase)
 
 create extension if not exists pgcrypto;

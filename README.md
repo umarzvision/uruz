@@ -123,7 +123,7 @@ npm run build          # проверка TypeScript и продакшен-сб�
 ### 3. Включите подписку на календарь (.ics) для Apple / Google Calendar
 ```bash
 supabase secrets set ICS_FEED_TOKEN=придумайте-длинный-секретный-токен
-supabase functions deploy ics-feed
+supabase functions deploy ics-feed --no-verify-jwt
 ```
 После этого ссылку вида `https://ВАШ_PROJECT_ID.supabase.co/functions/v1/ics-feed?token=ВАШ_ТОКЕН` можно добавить в Apple Calendar («Файл → Новая подписка на календарь») или Google Calendar («Добавить по URL»).
 

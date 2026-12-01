@@ -68,7 +68,7 @@ $SB_CMD secrets set "ICS_FEED_TOKEN=$ICS_TOKEN"
 
 echo "Деплою Edge Functions (parse-summary, ics-feed)..."
 $SB_CMD functions deploy parse-summary
-$SB_CMD functions deploy ics-feed
+$SB_CMD functions deploy ics-feed --no-verify-jwt
 
 echo "=== 4. Секреты GitHub Actions и запуск деплоя ==="
 gh secret set VITE_SUPABASE_URL --repo "$REPO" --body "$SB_URL"

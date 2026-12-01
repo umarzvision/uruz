@@ -71,7 +71,7 @@ async function refineWithLlmIfNeeded(
 Заказчики: ${dicts.clients.map((c) => c.name).join(', ')}
 Ведущие: ${dicts.people.map((p) => p.full_name).join(', ')}
 
-Верни СТРОГО JSON с полями format, client, topic, hosts (array авторы), operators (array операторы), address, landmark, date (YYYY-MM-DD), time_start (HH:MM), contact_phone (+992 XX XXX XXXX), contact_name, contact_role, notes:\n${rawText}`;
+Верни СТРОГО JSON с полями format, client, topic, hosts (array авторы), operators (array операторы), language (строка: Таджикский/Русский/...), address, landmark, date (YYYY-MM-DD), time_start (HH:MM), contact_phone (+992 XX XXX XXXX), contact_name, contact_role, notes:\n${rawText}`;
 
   try {
     let rawJson = '';
@@ -117,6 +117,7 @@ async function refineWithLlmIfNeeded(
       topic: p.topic || draft.topic,
       hosts: Array.isArray(p.hosts) && p.hosts.length ? p.hosts : draft.hosts,
       operators: Array.isArray(p.operators) && p.operators.length ? p.operators : draft.operators,
+      language: p.language || draft.language,
       address: p.address || draft.address,
       landmark: p.landmark || draft.landmark,
       date: p.date || draft.date,
@@ -139,6 +140,7 @@ function formatPreviewCard(d: ParsedShootDraft): string {
     `📌 <b>Тема:</b> ${d.topic || '—'}`,
     `✍️ <b>Автор:</b> ${d.hosts.join(', ') || '—'}`,
     `🎥 <b>Оператор:</b> ${(d.operators ?? []).join(', ') || '—'}`,
+    `🗣 <b>Язык:</b> ${d.language || '—'}`,
     `📍 <b>Адрес:</b> ${d.address || '—'}${d.landmark ? ` (ориентир ${d.landmark})` : ''}`,
     `📅 <b>Дата:</b> ${d.date || '—'} ${d.timeStart ? `в ${d.timeStart}` : ''}`,
     `📞 <b>Контакт:</b> ${[d.contactPhone, d.contactName, d.contactRole].filter(Boolean).join(' — ') || '—'}`,
@@ -255,6 +257,7 @@ async function saveDraftToSupabase(d: ParsedShootDraft, asDraft: boolean) {
       topic: d.topic || 'Без темы (из Telegram)',
       host_ids: hostIds,
       operator_ids: operatorIds,
+      language: d.language || '',
       crew: d.crew,
       address: d.address,
       landmark: d.landmark,

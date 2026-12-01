@@ -186,6 +186,7 @@ export function OperatorView({ onOpenShoot }: OperatorViewProps) {
                     <span class="status-dot" style={{ backgroundColor: status.color }} />
                     <span>{shoot.topic}</span>
                     {r.client && <span class="meta-muted"> · {r.client.name}</span>}
+                    {shoot.language && <span class="lang-badge">🗣 {shoot.language}</span>}
                   </div>
                   {shoot.address && (
                     <div class="op-secondary-meta">

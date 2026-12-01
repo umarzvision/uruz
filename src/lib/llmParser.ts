@@ -11,6 +11,7 @@ interface LlmParsedPayload {
   topic?: string;
   hosts?: string[];
   operators?: string[];
+  language?: string;
   crew?: Array<{ name: string; role: string }>;
   address?: string;
   landmark?: string;
@@ -117,6 +118,7 @@ export async function parseWithClaudeFallback(
       hostIds,
       operators,
       operatorIds,
+      language: (parsed.language || baseDraft.language || '').trim(),
       crew:
         Array.isArray(parsed.crew) && parsed.crew.length > 0
           ? parsed.crew

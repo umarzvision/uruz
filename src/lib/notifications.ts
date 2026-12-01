@@ -112,11 +112,10 @@ export async function enableNotificationsAndSync(
   };
 }
 
-export async function sendTestNotification(): Promise<void> {
+export async function showImmediateNotification(title: string, body: string): Promise<void> {
   if (!isPushSupported() || Notification.permission !== 'granted') return;
-  const title = 'Anjom — напоминание работает';
   const options: NotificationOptions = {
-    body: 'Вы будете получать уведомления о предстоящих съёмках.',
+    body,
     icon: `${import.meta.env.BASE_URL}icon-192.png`,
   };
   if ('serviceWorker' in navigator) {
@@ -127,6 +126,13 @@ export async function sendTestNotification(): Promise<void> {
     }
   }
   new Notification(title, options);
+}
+
+export async function sendTestNotification(): Promise<void> {
+  await showImmediateNotification(
+    'Anjom — напоминание работает',
+    'Вы будете получать уведомления о предстоящих съёмках и заявках.'
+  );
 }
 
 /**

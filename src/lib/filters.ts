@@ -86,6 +86,7 @@ export function filterShoots(
       const resolved = resolveShootEntities(s, dicts);
       const haystack = [
         s.topic,
+        s.language ?? '',
         s.address,
         s.landmark,
         s.notes,

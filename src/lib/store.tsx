@@ -2,6 +2,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Session } from '@supabase/supabase-js';
 import type {
+  AppNotification,
   ClientEntity,
   ContactEntity,
   FormatEntity,
@@ -28,6 +29,7 @@ import {
   checkAndFireLocalReminders,
   loadPushPreferences,
   savePushPreferences,
+  showImmediateNotification,
 } from './notifications';
 import { normalizeTjPhone } from './phone';
 import {
@@ -49,6 +51,7 @@ const CONFLICT_THRESHOLD_KEY = 'anjom_conflict_threshold_min';
 
 export interface SaveDraftOptions {
   asDraft?: boolean;
+  isAdOrder?: boolean;
   mergeClientId?: string | null;
   status?: ShootStatus;
   priority?: ShootPriority;
@@ -102,6 +105,9 @@ interface AppContextValue {
   activeViewMode: InterfaceViewMode;
   viewOverride: InterfaceViewMode | null;
   setViewOverride: (mode: InterfaceViewMode | null) => void;
+  notifications: AppNotification[];
+  markNotificationRead: (id: string) => Promise<void>;
+  acceptShootOrder: (shootId: string) => Promise<void>;
   updateMemberRole: (profileId: string, role: Profile['role']) => Promise<void>;
   updateMemberProfile: (profileId: string, patch: { role?: Profile['role']; person_id?: string | null }) => Promise<void>;
 }
@@ -171,6 +177,26 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
   const [pushPrefs, setPushPrefsState] = useState<PushPreferences>(() => loadPushPreferences());
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => loadLocalSavedViews());
   const [viewOverride, setViewOverride] = useState<InterfaceViewMode | null>(null);
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
+    try {
+      const raw = localStorage.getItem('anjom_notifications_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('anjom_notifications_v1', JSON.stringify(notifications.slice(0, 50)));
+    } catch {
+      // ignore
+    }
+  }, [notifications]);
 
   const supabase = useMemo(() => getSupabaseClient(), []);
   const isDemoMode = !isSupabaseConfigured();
@@ -298,16 +324,20 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         lastSyncedAt: new Date().toISOString(),
       });
 
-      // Optionally load Stage 2 tables if migration 002 was applied
-      const [{ data: viewsData }, { data: settingData }] = await Promise.all([
+      // Optionally load Stage 2/5 tables if migrations were applied
+      const [{ data: viewsData }, { data: settingData }, { data: notifData }] = await Promise.all([
         supabase.from('saved_views').select('*').order('created_at'),
         supabase.from('app_settings').select('value').eq('key', 'conflict_threshold_minutes').maybeSingle(),
+        supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30),
       ]);
       if (Array.isArray(viewsData) && viewsData.length > 0) {
         setSavedViews(viewsData.map((v) => ({ id: v.id, name: v.name, filters: v.filters })));
       }
       if (settingData && typeof settingData.value === 'number') {
         setConflictThresholdState(settingData.value);
+      }
+      if (Array.isArray(notifData)) {
+        setNotifications(notifData as AppNotification[]);
       }
     } catch {
       // Keep offline cache silently
@@ -384,6 +414,16 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         refreshFromRemote();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, () => {
+        refreshFromRemote();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+        const incoming = payload.new as AppNotification;
+        if (incoming) {
+          setNotifications((prev) => [incoming, ...prev.filter((n) => n.id !== incoming.id)]);
+          showImmediateNotification(incoming.title, incoming.body);
+        }
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => {
         refreshFromRemote();
       })
       .subscribe();
@@ -590,6 +630,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         topic: draft.topic.trim() || 'Без темы (черновик)',
         host_ids: resolvedHostIds,
         operator_ids: resolvedOperatorIds,
+        language: (draft.language ?? '').trim(),
         crew: draft.crew,
         address: draft.address.trim(),
         landmark: draft.landmark.trim(),
@@ -641,20 +682,68 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
 
       triggerHaptic(12);
       await enqueueAndSync(syncBatch);
+
+      if (opts.isAdOrder) {
+        const notif: AppNotification = {
+          id: makeUuid(),
+          user_id: null,
+          target_role: 'admin',
+          shoot_id: newShoot.id,
+          title: 'Новая заявка на съёмки',
+          body: `${newShoot.topic}${newShoot.date ? ` · ${newShoot.date}` : ''}`,
+          read_at: null,
+          created_at: nowIso,
+        };
+        setNotifications((prev) => [notif, ...prev]);
+        if (supabase && session && navigator.onLine) {
+          await supabase.from('notifications').insert(notif);
+        }
+      }
+
       return newShoot;
     },
-    [data.formats, data.clients, data.people, data.contacts, currentProfile, enqueueAndSync]
+    [data.formats, data.clients, data.people, data.contacts, currentProfile, enqueueAndSync, supabase, session]
+  );
+
+  const pushAcceptanceNotification = useCallback(
+    async (shoot: Shoot) => {
+      const nowIso = new Date().toISOString();
+      const notif: AppNotification = {
+        id: makeUuid(),
+        user_id: shoot.created_by ?? null,
+        target_role: 'ad_manager',
+        shoot_id: shoot.id,
+        title: 'Заявка принята админом ✓',
+        body: `«${shoot.topic}»${shoot.date ? ` (${shoot.date}${shoot.time_start ? ` в ${shoot.time_start}` : ''})` : ''} добавлена в расписание.`,
+        read_at: null,
+        created_at: nowIso,
+      };
+      setNotifications((prev) => [notif, ...prev]);
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('notifications').insert(notif);
+      }
+    },
+    [supabase, session]
   );
 
   const updateShoot = useCallback(
     async (shootId: string, patch: Partial<Shoot>, historyAction = 'updated') => {
       const nowIso = new Date().toISOString();
       let updatedShoot: Shoot | null = null;
+      let wasDraftAccepted = false;
       const syncBatch: SyncQueueItem[] = [];
 
       setData((prev) => {
         const target = prev.shoots.find((s) => s.id === shootId);
         if (!target) return prev;
+        if (
+          target.status === 'draft' &&
+          patch.status &&
+          patch.status !== 'draft' &&
+          patch.status !== 'cancelled'
+        ) {
+          wasDraftAccepted = true;
+        }
         updatedShoot = {
           ...target,
           ...patch,
@@ -683,8 +772,35 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       if (syncBatch.length > 0) {
         await enqueueAndSync(syncBatch);
       }
+      if (wasDraftAccepted && updatedShoot) {
+        await pushAcceptanceNotification(updatedShoot);
+      }
     },
-    [currentProfile, enqueueAndSync]
+    [currentProfile, enqueueAndSync, pushAcceptanceNotification]
+  );
+
+  const acceptShootOrder = useCallback(
+    async (shootId: string) => {
+      const target = data.shoots.find((s) => s.id === shootId);
+      if (!target) return;
+      const todayStr = getDushanbeParts().dateStr;
+      const nextStatus: ShootStatus = target.date === todayStr ? 'today' : 'confirmed';
+      await updateShoot(shootId, { status: nextStatus }, 'accepted');
+    },
+    [data.shoots, updateShoot]
+  );
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      const nowIso = new Date().toISOString();
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read_at: nowIso } : n))
+      );
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('notifications').update({ read_at: nowIso }).eq('id', id);
+      }
+    },
+    [supabase, session]
   );
 
   const duplicateShoot = useCallback(
@@ -1189,6 +1305,9 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     activeViewMode,
     viewOverride,
     setViewOverride,
+    notifications,
+    markNotificationRead,
+    acceptShootOrder,
     updateMemberRole,
     updateMemberProfile,
   };

@@ -46,9 +46,11 @@ export function ShootDetailsPanel({
     updateShoot,
     duplicateShoot,
     deleteShoot,
+    acceptShootOrder,
     applyFormatChecklistToShoot,
     conflictsByShoot,
     canEditShoots,
+    canManageTeam,
   } = useApp();
 
   const [showRaw, setShowRaw] = useState(false);
@@ -138,6 +140,22 @@ export function ShootDetailsPanel({
   const body = (
     <div class="details-wrap">
       {toast && <div class="inline-toast">{toast}</div>}
+
+      {liveShoot.status === 'draft' && canManageTeam && (
+        <div class="accept-order-banner">
+          <span>Заявка ожидает подтверждения</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            onClick={async () => {
+              await acceptShootOrder(liveShoot.id);
+              flashToast('Заявка принята, менеджеру отправлено уведомление');
+            }}
+          >
+            ✓ Принять заявку
+          </button>
+        </div>
+      )}
 
       {shootConflicts.length > 0 && (
         <div class="conflict-banner" role="alert">
@@ -259,6 +277,38 @@ export function ShootDetailsPanel({
             )}
           </div>
         )}
+
+        <div class="detail-entity-row detail-entity-row--static">
+          <span class="de-icon" aria-hidden="true">🗣</span>
+          <span class="de-content">
+            <span class="de-label">Язык съёмки</span>
+            {canEditShoots ? (
+              <input
+                aria-label="Язык съёмки"
+                type="text"
+                list="anjom-det-languages"
+                class="inline-lang-input"
+                value={liveShoot.language ?? ''}
+                placeholder="Таджикский / Русский…"
+                onBlur={(e) => {
+                  const val = (e.target as HTMLInputElement).value.trim();
+                  if (val !== (liveShoot.language ?? '')) {
+                    updateShoot(liveShoot.id, { language: val }, 'updated');
+                  }
+                }}
+              />
+            ) : (
+              <span class="de-value">{liveShoot.language || 'Не указан'}</span>
+            )}
+            <datalist id="anjom-det-languages">
+              <option value="Таджикский" />
+              <option value="Русский" />
+              <option value="Русский / Таджикский" />
+              <option value="Английский" />
+              <option value="Узбекский" />
+            </datalist>
+          </span>
+        </div>
 
         <div class="detail-entity-row detail-entity-row--static">
           <span class="de-icon" aria-hidden="true">✍️</span>

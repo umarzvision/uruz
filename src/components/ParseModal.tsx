@@ -80,6 +80,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
         contactName: '',
         contactRole: '',
         contactId: null,
+        language: '',
         notes: text,
         rawText: text,
         dubiousFields: ['format', 'client', 'topic', 'date', 'timeStart', 'address'],
@@ -168,6 +169,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       contactName: '',
       contactRole: '',
       contactId: null,
+      language: '',
       notes: '',
       rawText: rawText.trim(),
       dubiousFields: [],
@@ -250,7 +252,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
               class="btn btn-sm btn-ghost"
               onClick={() =>
                 setRawText(
-                  'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nОператор: Фарход Каримов\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
+                  'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nОператор: Фарход Каримов\nЯзык: Таджикский\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
                 )
               }
             >
@@ -269,7 +271,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             rows={9}
             value={rawText}
             onInput={(e) => setRawText((e.target as HTMLTextAreaElement).value)}
-            placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nАвтор: ...\nОператор: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
+            placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nАвтор: ...\nОператор: ...\nЯзык: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
             autoFocus
           />
 
@@ -399,15 +401,36 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             </div>
           </div>
 
-          <div class={`field-box ${isDubious('topic') ? 'is-dubious' : ''}`}>
-            <label for="rev-topic">Тема съёмки</label>
-            <input
-              id="rev-topic"
-              type="text"
-              value={draft.topic}
-              onInput={(e) => setDraft({ ...draft, topic: (e.target as HTMLInputElement).value })}
-              placeholder="О чём снимаем"
-            />
+          <div class="form-grid-2">
+            <div class={`field-box ${isDubious('topic') ? 'is-dubious' : ''}`}>
+              <label for="rev-topic">Тема съёмки</label>
+              <input
+                id="rev-topic"
+                type="text"
+                value={draft.topic}
+                onInput={(e) => setDraft({ ...draft, topic: (e.target as HTMLInputElement).value })}
+                placeholder="О чём снимаем"
+              />
+            </div>
+
+            <div class="field-box">
+              <label for="rev-language">Язык</label>
+              <input
+                id="rev-language"
+                type="text"
+                list="anjom-languages-list"
+                value={draft.language}
+                onInput={(e) => setDraft({ ...draft, language: (e.target as HTMLInputElement).value })}
+                placeholder="Таджикский / Русский"
+              />
+              <datalist id="anjom-languages-list">
+                <option value="Таджикский" />
+                <option value="Русский" />
+                <option value="Русский / Таджикский" />
+                <option value="Английский" />
+                <option value="Узбекский" />
+              </datalist>
+            </div>
           </div>
 
           <div class="form-grid-2">

@@ -18,9 +18,21 @@ export function HomeView({
   onOpenCalendar,
   onOpenCreate,
 }: HomeViewProps) {
-  const { data, now, mapProvider, updateShoot, canEditShoots } = useApp();
+  const {
+    data,
+    now,
+    mapProvider,
+    updateShoot,
+    acceptShootOrder,
+    canEditShoots,
+    canManageTeam,
+  } = useApp();
   const todayStr = getDushanbeParts(now).dateStr;
   const weekBounds = getWeekBounds(now);
+
+  const pendingOrders = canManageTeam
+    ? data.shoots.filter((s) => !s.deleted_at && s.status === 'draft')
+    : [];
 
   // Active shoots that haven't been cancelled or delivered yet
   const activeUpcoming = data.shoots.filter((s) => {
@@ -81,6 +93,28 @@ export function HomeView({
 
   return (
     <section class="home-section" aria-label="Ближайшая съёмка">
+      {pendingOrders.length > 0 && (
+        <div class="incoming-orders-strip">
+          <div class="incoming-order-info">
+            <span class="status-banner is-syncing">Заявка ({pendingOrders.length})</span>
+            <button
+              type="button"
+              class="incoming-order-link"
+              onClick={() => onOpenShoot(pendingOrders[0])}
+            >
+              {pendingOrders[0].topic}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            onClick={() => acceptShootOrder(pendingOrders[0].id)}
+          >
+            ✓ Принять
+          </button>
+        </div>
+      )}
+
       <div class="hero-kicker-row">
         <span class="hero-kicker">{isToday ? 'Ближайшая съёмка' : 'Следующая съёмка'}</span>
         <span class={`countdown-pill ${countdown.isLive ? 'is-live' : ''}`}>{countdown.label}</span>
@@ -175,6 +209,16 @@ export function HomeView({
               <span>
                 <span class="meta-muted">Оператор: </span>
                 {resolved.operators.map((o) => o.full_name).join(', ')}
+              </span>
+            </div>
+          )}
+
+          {nextShoot.language && (
+            <div class="hero-meta-row">
+              <span class="meta-icon" aria-hidden="true">🗣</span>
+              <span>
+                <span class="meta-muted">Язык: </span>
+                {nextShoot.language}
               </span>
             </div>
           )}

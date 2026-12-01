@@ -117,6 +117,7 @@ export interface Shoot {
   topic: string;
   host_ids: string[]; // Авторы
   operator_ids: string[]; // Операторы
+  language: string; // Язык съёмки (Таджикский, Русский...)
   crew: CrewMember[];
   address: string;
   landmark: string;
@@ -151,6 +152,7 @@ export interface ParsedShootDraft {
   hostIds: string[];
   operators: string[]; // Операторы
   operatorIds: string[];
+  language: string;
   crew: CrewMember[];
   address: string;
   landmark: string;
@@ -204,5 +206,16 @@ export interface PushPreferences {
   enabled: boolean;
   offsets: number[]; // minutes before shoot: 1440 (1d), 120 (2h), 30 (30m)
   onlyMyShoots: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string | null;
+  target_role: UserRole | null;
+  shoot_id: string | null;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
 }
 

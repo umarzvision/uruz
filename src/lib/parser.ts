@@ -28,6 +28,7 @@ type FieldKey =
   | 'topic'
   | 'host'
   | 'operator'
+  | 'language'
   | 'crew'
   | 'address'
   | 'landmark'
@@ -56,6 +57,10 @@ const LABEL_MAP: Array<{ field: FieldKey; aliases: string[] }> = [
   {
     field: 'operator',
     aliases: ['оператор съёмки', 'оператор съемки', 'операторы', 'оператор', 'видеограф', 'камерамен', 'наворбардор'],
+  },
+  {
+    field: 'language',
+    aliases: ['язык съёмки', 'язык съемки', 'язык', 'забон'],
   },
   {
     field: 'crew',
@@ -631,6 +636,24 @@ function matchHostsFromDictionary(
   return { hosts, hostIds };
 }
 
+function normalizeLanguageValue(raw: string): string {
+  const cleaned = stripDecorations(raw).trim();
+  if (!cleaned) return '';
+  const low = cleaned.toLowerCase();
+  const hasTj = /(тадж|тоҷик|точик|tajik|\btj\b)/i.test(low);
+  const hasRu = /(рус|russian|\bru\b)/i.test(low);
+  const hasEn = /(англ|english|\ben\b)/i.test(low);
+  const hasUz = /(узб|ӯзбек|узбеч|\buz\b)/i.test(low);
+
+  const langs: string[] = [];
+  if (hasTj) langs.push('Таджикский');
+  if (hasRu) langs.push('Русский');
+  if (hasUz) langs.push('Узбекский');
+  if (hasEn) langs.push('Английский');
+  if (langs.length > 0) return langs.join(' / ');
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
 /**
  * Deterministic rule-based summary parser (Level 1).
  * Handles Russian, Tajik, mixed text, single-line & multi-line summaries, emojis, typos.
@@ -645,6 +668,7 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
   let topic = '';
   const hostNames: string[] = [];
   const operatorNames: string[] = [];
+  let languageRaw = '';
   const crew: CrewMember[] = [];
   let addressRaw = '';
   let landmarkRaw = '';
@@ -684,6 +708,9 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
             break;
           case 'operator':
             operatorNames.push(...value.split(/[,;/]+/).map((s) => s.trim()).filter(Boolean));
+            break;
+          case 'language':
+            languageRaw = languageRaw ? `${languageRaw} / ${value}` : value;
             break;
           case 'crew': {
             const roleTitle = alias.charAt(0).toUpperCase() + alias.slice(1);
@@ -819,6 +846,7 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
     hostIds: hostMatch.hostIds,
     operators: operatorMatch.hosts,
     operatorIds: operatorMatch.hostIds,
+    language: normalizeLanguageValue(languageRaw),
     crew,
     address: addrRes.address,
     landmark,

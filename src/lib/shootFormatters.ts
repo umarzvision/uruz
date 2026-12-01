@@ -54,6 +54,7 @@ export function formatShareSummary(resolved: ShootResolved): string {
   if (shoot.topic) lines.push(`📌 Тема: ${shoot.topic}`);
   if (hosts.length) lines.push(`✍️ Автор: ${hosts.map((h) => h.full_name).join(', ')}`);
   if (operators.length) lines.push(`🎥 Оператор: ${operators.map((o) => o.full_name).join(', ')}`);
+  if (shoot.language) lines.push(`🗣 Язык: ${shoot.language}`);
   if (shoot.address) {
     lines.push(`📍 Адрес: ${shoot.address}${shoot.landmark ? ` (ориентир ${shoot.landmark})` : ''}`);
   }
@@ -101,6 +102,7 @@ function buildIcsEventLines(resolved: ShootResolved): string[] {
   const desc = [
     hosts.length ? `Автор: ${hosts.map((h) => h.full_name).join(', ')}` : '',
     operators.length ? `Оператор: ${operators.map((o) => o.full_name).join(', ')}` : '',
+    shoot.language ? `Язык: ${shoot.language}` : '',
     contact ? `Контакт: ${contact.name} ${contact.phone}` : '',
     shoot.notes,
   ]

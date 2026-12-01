@@ -23,8 +23,9 @@ const SYSTEM_PROMPT = `Ты парсер текстовых саммари ви�
   "format": string,
   "client": string,
   "topic": string,
-  "hosts": string[],            // авторы / ведущие
+  "hosts": string[],            // авторы
   "operators": string[],        // операторы
+  "language": string,           // язык съёмки (напр. "Таджикский", "Русский")
   "crew": [{"name": string, "role": string}],
   "address": string,
   "landmark": string,

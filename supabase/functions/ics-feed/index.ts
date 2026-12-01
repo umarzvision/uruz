@@ -69,6 +69,7 @@ Deno.serve(async (req) => {
     const desc = [
       hosts.length ? `Автор: ${hosts.join(', ')}` : '',
       operators.length ? `Оператор: ${operators.join(', ')}` : '',
+      s.language ? `Язык: ${s.language}` : '',
       s.notes || '',
     ]
       .filter(Boolean)

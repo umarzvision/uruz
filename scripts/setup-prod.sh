@@ -39,14 +39,14 @@ gh api -X POST "repos/$REPO/pages" -f build_type=workflow >/dev/null 2>&1 || \
 
 echo ""
 echo "=== 3. Настройка Supabase ==="
-if ! command -v supabase >/dev/null 2>&1; then
-  echo "Устанавливаю Supabase CLI через Homebrew..."
-  brew install supabase/tap/supabase
+SB_CMD="npx -y supabase"
+if command -v supabase >/dev/null 2>&1; then
+  SB_CMD="supabase"
 fi
 
-if ! supabase projects list >/dev/null 2>&1; then
+if ! $SB_CMD projects list >/dev/null 2>&1; then
   echo "Войдите в Supabase в открывшемся окне:"
-  supabase login
+  $SB_CMD login
 fi
 
 read -r -p "Введите Supabase Project Ref (из URL проекта, например abcdefghijklmno): " SB_REF
@@ -56,19 +56,19 @@ read -r -s -p "Введите Anthropic Claude API key (sk-ant-... , Enter чт�
 echo ""
 
 echo "Связываю проект с $SB_REF и применяю миграции..."
-supabase link --project-ref "$SB_REF"
-supabase db push
+$SB_CMD link --project-ref "$SB_REF"
+$SB_CMD db push
 
 if [ -n "$CLAUDE_KEY" ]; then
-  supabase secrets set "ANTHROPIC_API_KEY=$CLAUDE_KEY"
+  $SB_CMD secrets set "ANTHROPIC_API_KEY=$CLAUDE_KEY"
 fi
 
 ICS_TOKEN=$(openssl rand -hex 20)
-supabase secrets set "ICS_FEED_TOKEN=$ICS_TOKEN"
+$SB_CMD secrets set "ICS_FEED_TOKEN=$ICS_TOKEN"
 
 echo "Деплою Edge Functions (parse-summary, ics-feed)..."
-supabase functions deploy parse-summary
-supabase functions deploy ics-feed
+$SB_CMD functions deploy parse-summary
+$SB_CMD functions deploy ics-feed
 
 echo "=== 4. Секреты GitHub Actions и запуск деплоя ==="
 gh secret set VITE_SUPABASE_URL --repo "$REPO" --body "$SB_URL"

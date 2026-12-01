@@ -57,7 +57,7 @@ echo ""
 
 echo "Связываю проект с $SB_REF и применяю миграции..."
 $SB_CMD link --project-ref "$SB_REF"
-$SB_CMD db push
+$SB_CMD db push --remote --include-all
 
 if [ -n "$CLAUDE_KEY" ]; then
   $SB_CMD secrets set "ANTHROPIC_API_KEY=$CLAUDE_KEY"

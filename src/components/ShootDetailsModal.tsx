@@ -444,8 +444,26 @@ export function ShootDetailsPanel({
         </form>
       </div>
 
-      {/* Notes */}
+      {/* Notes & Editing Deadline */}
       <div class="details-block">
+        <div class="form-grid-2" style={{ marginBottom: '10px' }}>
+          <div class="field-box">
+            <label for="det-deadline">Дедлайн монтажа (сдачи)</label>
+            <input
+              id="det-deadline"
+              type="date"
+              disabled={!canEditShoots}
+              value={liveShoot.deadline_edit ?? ''}
+              onChange={(e) =>
+                updateShoot(
+                  liveShoot.id,
+                  { deadline_edit: (e.target as HTMLInputElement).value || null },
+                  'updated'
+                )
+              }
+            />
+          </div>
+        </div>
         <h3 class="entity-section-title">Примечания</h3>
         <textarea
           class="notes-textarea"

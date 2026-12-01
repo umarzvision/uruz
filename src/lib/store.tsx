@@ -20,6 +20,7 @@ import type {
   ShootStatus,
   ThemeMode,
 } from '../types/domain';
+import type { WorkspaceBackupPayload } from './exportImport';
 import { detectAllConflicts } from './conflicts';
 import { getSavedMapProvider, saveMapProvider } from './maps';
 import {
@@ -90,6 +91,10 @@ interface AppContextValue {
   mergePeople: (sourceId: string, targetId: string) => Promise<void>;
   upsertContact: (contact: Partial<ContactEntity> & { name: string }) => Promise<ContactEntity>;
   applyFormatChecklistToShoot: (shootId: string, formatId: string) => Promise<void>;
+  trashedShoots: Shoot[];
+  restoreShoot: (shootId: string) => Promise<void>;
+  purgeShoot: (shootId: string) => Promise<void>;
+  importWorkspaceBackup: (payload: WorkspaceBackupPayload) => Promise<void>;
   resetDemoData: () => void;
   canEditShoots: boolean;
   canManageTeam: boolean;
@@ -269,7 +274,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           supabase.from('clients').select('*').order('name'),
           supabase.from('people').select('*').order('full_name'),
           supabase.from('contacts').select('*').order('name'),
-          supabase.from('shoots').select('*').is('deleted_at', null).order('date', { ascending: true }),
+          supabase.from('shoots').select('*').order('date', { ascending: true }),
           supabase.from('shoot_history').select('*').order('created_at', { ascending: false }).limit(200),
           supabase.from('profiles').select('*').order('full_name'),
         ]);
@@ -694,12 +699,63 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     async (shootId: string) => {
       const nowIso = new Date().toISOString();
       await updateShoot(shootId, { deleted_at: nowIso }, 'deleted');
+    },
+    [updateShoot]
+  );
+
+  const restoreShoot = useCallback(
+    async (shootId: string) => {
+      await updateShoot(shootId, { deleted_at: null }, 'restored');
+    },
+    [updateShoot]
+  );
+
+  const purgeShoot = useCallback(
+    async (shootId: string) => {
       setData((prev) => ({
         ...prev,
         shoots: prev.shoots.filter((s) => s.id !== shootId),
       }));
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('shoots').delete().eq('id', shootId);
+      }
+      triggerHaptic(8);
     },
-    [updateShoot]
+    [supabase, session]
+  );
+
+  const importWorkspaceBackup = useCallback(
+    async (payload: WorkspaceBackupPayload) => {
+      const nowIso = new Date().toISOString();
+      const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]): T[] => {
+        const map = new Map<string, T>();
+        for (const item of existing) map.set(item.id, item);
+        for (const item of incoming) map.set(item.id, item);
+        return Array.from(map.values());
+      };
+
+      const syncBatch: SyncQueueItem[] = [
+        ...payload.formats.map((x) => ({ id: makeUuid(), op: 'upsert_format' as const, payload: x, createdAt: nowIso })),
+        ...payload.clients.map((x) => ({ id: makeUuid(), op: 'upsert_client' as const, payload: x, createdAt: nowIso })),
+        ...payload.people.map((x) => ({ id: makeUuid(), op: 'upsert_person' as const, payload: x, createdAt: nowIso })),
+        ...payload.contacts.map((x) => ({ id: makeUuid(), op: 'upsert_contact' as const, payload: x, createdAt: nowIso })),
+        ...payload.shoots.map((x) => ({ id: makeUuid(), op: 'upsert_shoot' as const, payload: x, createdAt: nowIso })),
+      ];
+
+      setData((prev) => ({
+        ...prev,
+        formats: mergeById(prev.formats, payload.formats),
+        clients: mergeById(prev.clients, payload.clients),
+        people: mergeById(prev.people, payload.people),
+        contacts: mergeById(prev.contacts, payload.contacts),
+        shoots: mergeById(prev.shoots, payload.shoots),
+        history: mergeById(prev.history, payload.history),
+      }));
+
+      await enqueueAndSync(syncBatch);
+      triggerHaptic(14);
+    },
+    [enqueueAndSync]
   );
 
   // Stage 2: Dictionary CRUD & Duplicate Merge
@@ -1013,6 +1069,18 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     return { ...data, shoots };
   }, [data]);
 
+  const trashedShoots = useMemo(() => {
+    const thirtyDaysMs = 30 * 86_400_000;
+    const nowMs = now.getTime();
+    return data.shoots
+      .filter((s) => {
+        if (!s.deleted_at) return false;
+        const delMs = Date.parse(s.deleted_at);
+        return Number.isNaN(delMs) ? true : nowMs - delMs <= thirtyDaysMs;
+      })
+      .sort((a, b) => (b.deleted_at ?? '').localeCompare(a.deleted_at ?? ''));
+  }, [data.shoots, now]);
+
   const conflictsByShoot = useMemo(
     () => detectAllConflicts(sortedData.shoots, sortedData.people, conflictThresholdMinutes),
     [sortedData.shoots, sortedData.people, conflictThresholdMinutes]
@@ -1055,6 +1123,10 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     mergePeople,
     upsertContact,
     applyFormatChecklistToShoot,
+    trashedShoots,
+    restoreShoot,
+    purgeShoot,
+    importWorkspaceBackup,
     resetDemoData,
     canEditShoots,
     canManageTeam,

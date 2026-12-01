@@ -8,6 +8,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { DirectoriesModal } from './components/DirectoriesModal';
 import { EntityDrawer, type EntityTarget } from './components/EntityDrawer';
 import { HomeView } from './components/HomeView';
+import { InsightsModal, type InsightsTab } from './components/InsightsModal';
 import { MoreSheet } from './components/MoreSheet';
 import { ParseModal } from './components/ParseModal';
 import { ShootDetailsPanel } from './components/ShootDetailsModal';
@@ -32,6 +33,10 @@ function AppShell() {
   const [sharedText, setSharedText] = useState('');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [dirsOpen, setDirsOpen] = useState(false);
+  const [insightsState, setInsightsState] = useState<{ open: boolean; tab: InsightsTab }>({
+    open: false,
+    tab: 'deadlines',
+  });
   const [moreState, setMoreState] = useState<{
     open: boolean;
     tab: 'upcoming' | 'settings';
@@ -283,12 +288,21 @@ function AppShell() {
         }
         onOpenDirectories={() => setDirsOpen(true)}
         onOpenSettings={() => setMoreState({ open: true, tab: 'settings' })}
+        onOpenInsights={(tab) => setInsightsState({ open: true, tab })}
       />
 
       <DirectoriesModal
         open={dirsOpen}
         onClose={() => setDirsOpen(false)}
         onOpenEntity={setEntityTarget}
+      />
+
+      <InsightsModal
+        key={insightsState.open ? insightsState.tab : 'insights-closed'}
+        open={insightsState.open}
+        initialTab={insightsState.tab}
+        onClose={() => setInsightsState((prev) => ({ ...prev, open: false }))}
+        onOpenShoot={handleOpenShoot}
       />
 
       <MoreSheet
@@ -299,6 +313,7 @@ function AppShell() {
         onClose={() => setMoreState((prev) => ({ ...prev, open: false }))}
         onOpenShoot={handleOpenShoot}
         onOpenDirectories={() => setDirsOpen(true)}
+        onOpenInsights={(tab) => setInsightsState({ open: true, tab })}
       />
     </div>
   );

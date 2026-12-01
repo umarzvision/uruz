@@ -7,6 +7,8 @@ import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 
+import type { InsightsTab } from './InsightsModal';
+
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
@@ -16,6 +18,7 @@ interface CommandPaletteProps {
   onOpenFilterView: (filter: ShootFilter) => void;
   onOpenDirectories: () => void;
   onOpenSettings: () => void;
+  onOpenInsights: (tab: InsightsTab) => void;
 }
 
 export function CommandPalette({
@@ -27,6 +30,7 @@ export function CommandPalette({
   onOpenFilterView,
   onOpenDirectories,
   onOpenSettings,
+  onOpenInsights,
 }: CommandPaletteProps) {
   const { data, conflictsByShoot, currentProfile, now, canEditShoots } = useApp();
   const [query, setQuery] = useState('');
@@ -130,6 +134,51 @@ export function CommandPalette({
       action: () => {
         onClose();
         onOpenDirectories();
+      },
+    },
+    {
+      id: 'cmd-deadlines',
+      icon: '🎬',
+      label: 'Дедлайны монтажа (что надо сдать)',
+      action: () => {
+        onClose();
+        onOpenInsights('deadlines');
+      },
+    },
+    {
+      id: 'cmd-workload',
+      icon: '👥',
+      label: 'Нагрузка команды и свободные дни',
+      action: () => {
+        onClose();
+        onOpenInsights('workload');
+      },
+    },
+    {
+      id: 'cmd-stats',
+      icon: '📊',
+      label: 'Статистика съёмок',
+      action: () => {
+        onClose();
+        onOpenInsights('stats');
+      },
+    },
+    {
+      id: 'cmd-backup',
+      icon: '💾',
+      label: 'Экспорт CSV / резервная копия JSON',
+      action: () => {
+        onClose();
+        onOpenInsights('backup');
+      },
+    },
+    {
+      id: 'cmd-trash',
+      icon: '🗑',
+      label: 'Корзина (удалённые за 30 дней)',
+      action: () => {
+        onClose();
+        onOpenInsights('trash');
       },
     },
     {

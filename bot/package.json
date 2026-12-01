@@ -1,0 +1,14 @@
+{
+  "name": "anjom-telegram-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Telegram-бот Anjom для офисного сервера (разбор саммари и сохранение в Supabase)",
+  "scripts": {
+    "start": "tsx index.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "tsx": "^4.19.2"
+  }
+}

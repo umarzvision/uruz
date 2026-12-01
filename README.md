@@ -126,3 +126,27 @@ supabase secrets set ICS_FEED_TOKEN=придумайте-длинный-секр
 supabase functions deploy ics-feed
 ```
 После этого ссылку вида `https://ВАШ_PROJECT_ID.supabase.co/functions/v1/ics-feed?token=ВАШ_ТОКЕН` можно добавить в Apple Calendar («Файл → Новая подписка на календарь») или Google Calendar («Добавить по URL»).
+
+---
+
+## Настройка возможностей Этапа 3 (Telegram-бот на офисном сервере)
+
+В папке [`bot/`](bot/) находится автономный Telegram-бот, который использует тот же самый парсер Anjom (и при необходимости Claude API или локальную Ollama).
+
+1. Создайте бота в Telegram через `@BotFather` (`/newbot`) и скопируйте токен.
+2. Узнайте свой Telegram ID через `@userinfobot`.
+3. На офисном сервере (Linux / macOS / Windows с Node.js 20+):
+   ```bash
+   cd bot
+   npm install
+   cp .env.example .env
+   # Впишите TELEGRAM_BOT_TOKEN, ALLOWED_TELEGRAM_IDS, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY и APP_URL
+   npm start
+   ```
+4. Чтобы бот работал постоянно после перезагрузки сервера, удобно запускать его через `pm2`:
+   ```bash
+   npm install -g pm2
+   pm2 start "npm start" --name anjom-bot
+   pm2 save
+   ```
+Теперь перешлите любое текстовое саммари боту — он пришлёт разобранную карточку с кнопками **«✅ Сохранить»**, **«📝 В черновик»** и **«✏️ Править в Anjom»**.

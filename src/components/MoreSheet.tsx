@@ -26,6 +26,8 @@ import { getSupabaseConfig, saveRuntimeSupabaseConfig } from '../lib/supabase';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 
+import type { InsightsTab } from './InsightsModal';
+
 interface MoreSheetProps {
   open: boolean;
   initialTab?: 'upcoming' | 'settings';
@@ -33,6 +35,7 @@ interface MoreSheetProps {
   onClose: () => void;
   onOpenShoot: (shoot: Shoot) => void;
   onOpenDirectories: () => void;
+  onOpenInsights: (tab: InsightsTab) => void;
 }
 
 export function MoreSheet({
@@ -42,6 +45,7 @@ export function MoreSheet({
   onClose,
   onOpenShoot,
   onOpenDirectories,
+  onOpenInsights,
 }: MoreSheetProps) {
   const {
     data,
@@ -379,20 +383,69 @@ export function MoreSheet({
       {tab === 'settings' && (
         <div class="settings-stack">
           <div class="settings-card">
-            <h3 class="entity-section-title">Справочники и дубли</h3>
-            <p class="meta-muted" style={{ marginBottom: '10px' }}>
-              Заказчики, форматы, шаблоны чек-листов, сотрудники и объединение дублей.
-            </p>
-            <button
-              type="button"
-              class="btn btn-sm btn-secondary"
-              onClick={() => {
-                onClose();
-                onOpenDirectories();
-              }}
-            >
-              📚 Открыть справочники
-            </button>
+            <h3 class="entity-section-title">Инструменты команды</h3>
+            <div class="settings-row-actions">
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenDirectories();
+                }}
+              >
+                📚 Справочники
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenInsights('deadlines');
+                }}
+              >
+                🎬 Монтаж
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenInsights('workload');
+                }}
+              >
+                👥 Нагрузка
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenInsights('stats');
+                }}
+              >
+                📊 Статистика
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenInsights('backup');
+                }}
+              >
+                💾 Экспорт / Импорт
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenInsights('trash');
+                }}
+              >
+                🗑 Корзина
+              </button>
+            </div>
           </div>
 
           <div class="settings-card">

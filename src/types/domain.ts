@@ -165,3 +165,39 @@ export interface ParsedShootDraft {
 
 export type MapProvider = '2gis' | 'yandex' | 'google';
 export type ThemeMode = 'auto' | 'light' | 'dark';
+
+export interface ShootFilter {
+  query?: string;
+  status?: ShootStatus | 'all';
+  priority?: ShootPriority | 'all';
+  importance?: ShootImportance | 'all';
+  formatId?: string | 'all';
+  clientId?: string | 'all';
+  personId?: string | 'all';
+  period?: 'all' | 'today' | 'week' | 'month' | 'past';
+  onlyMine?: boolean;
+  onlyConflicts?: boolean;
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  filters: ShootFilter;
+}
+
+export interface ShootConflict {
+  shootAId: string;
+  shootBId: string;
+  otherShoot: Shoot;
+  personId: string;
+  personName: string;
+  kind: 'overlap' | 'tight_travel';
+  gapMinutes: number;
+}
+
+export interface PushPreferences {
+  enabled: boolean;
+  offsets: number[]; // minutes before shoot: 1440 (1d), 120 (2h), 30 (30m)
+  onlyMyShoots: boolean;
+}
+

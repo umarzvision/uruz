@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   IMPORTANCE_META,
   PRIORITY_META,
@@ -9,6 +9,8 @@ import {
   type ShootPriority,
   type ShootStatus,
 } from '../types/domain';
+import { findDraftConflicts } from '../lib/conflicts';
+import { parseWithClaudeFallback } from '../lib/llmParser';
 import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { normalizeTjPhone } from '../lib/phone';
 import { useApp } from '../lib/store';
@@ -22,7 +24,7 @@ interface ParseModalProps {
 }
 
 export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseModalProps) {
-  const { data, createShootFromDraft, now } = useApp();
+  const { data, createShootFromDraft, now, conflictThresholdMinutes, isDemoMode } = useApp();
   const [step, setStep] = useState<'input' | 'review'>('input');
   const [rawText, setRawText] = useState('');
   const [draft, setDraft] = useState<ParsedShootDraft | null>(null);
@@ -32,9 +34,12 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
   const [importance, setImportance] = useState<ShootImportance>('normal');
   const [mergeClientId, setMergeClientId] = useState<string | null>(null);
   const [clipboardError, setClipboardError] = useState('');
+  const [llmLoading, setLlmLoading] = useState(false);
+  const [llmError, setLlmError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const runParse = (text: string) => {
+    setLlmError('');
     try {
       const parsed = parseShootSummary(text, {
         referenceNow: now,
@@ -53,7 +58,6 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       setImportance('normal');
       setStep('review');
     } catch {
-      // Never lose summary: open review as fallback draft with rawText
       const fallback: ParsedShootDraft = {
         format: '',
         formatId: null,
@@ -84,9 +88,35 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
     }
   };
 
+  const runClaudeParse = async (textToParse: string) => {
+    setLlmError('');
+    setLlmLoading(true);
+    try {
+      const res = await parseWithClaudeFallback(
+        textToParse,
+        {
+          formats: data.formats,
+          clients: data.clients,
+          people: data.people,
+          contacts: data.contacts,
+        },
+        now
+      );
+      setDraft(res.draft);
+      setHostsText(res.draft.hosts.join(', '));
+      setMergeClientId(null);
+      setStatus(needsLlmFallback(res.draft) ? 'draft' : 'confirmed');
+      if (res.error) setLlmError(res.error);
+      setStep('review');
+    } finally {
+      setLlmLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!open) return;
     setClipboardError('');
+    setLlmError('');
     if (initialText.trim()) {
       setRawText(initialText);
       runParse(initialText);
@@ -170,6 +200,15 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
     }
   };
 
+  const draftConflicts = useMemo(() => {
+    if (!draft) return [];
+    const hostsArr = hostsText
+      .split(/[,;/]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return findDraftConflicts(draft, hostsArr, data.shoots, data.people, conflictThresholdMinutes);
+  }, [draft, hostsText, data.shoots, data.people, conflictThresholdMinutes]);
+
   const isDubious = (field: string) => Boolean(draft?.dubiousFields.includes(field));
 
   return (
@@ -217,18 +256,30 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             autoFocus
           />
 
-          <div class="dialog-actions">
+          <div class="dialog-actions dialog-actions--spread">
             <button type="button" class="btn btn-ghost" onClick={handleManualEmpty}>
-              Заполнить вручную
+              Вручную
             </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              disabled={!rawText.trim()}
-              onClick={() => runParse(rawText)}
-            >
-              Разобрать →
-            </button>
+            <div class="dialog-actions-right">
+              {!isDemoMode && (
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  disabled={!rawText.trim() || llmLoading}
+                  onClick={() => runClaudeParse(rawText)}
+                >
+                  {llmLoading ? 'Claude…' : '✨ Claude AI'}
+                </button>
+              )}
+              <button
+                type="button"
+                class="btn btn-primary"
+                disabled={!rawText.trim() || llmLoading}
+                onClick={() => runParse(rawText)}
+              >
+                Разобрать →
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -241,11 +292,24 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             handleSave(false);
           }}
         >
-          {draft.warnings.length > 0 && (
+          {(draft.warnings.length > 0 || needsLlmFallback(draft) || llmError) && (
             <div class="review-warnings">
               {draft.warnings.map((w, idx) => (
                 <p key={idx}>⚠️ {w}</p>
               ))}
+              {llmError && <p>ℹ️ {llmError}</p>}
+              {needsLlmFallback(draft) && !draft.usedFallback && (
+                <div class="settings-row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    disabled={llmLoading}
+                    onClick={() => runClaudeParse(draft.rawText || rawText)}
+                  >
+                    {llmLoading ? 'Запрашиваем Claude AI…' : '✨ Уточнить через Claude AI'}
+                  </button>
+                </div>
+              )}
               {draft.clientMatchSuggestion && !mergeClientId && (
                 <button
                   type="button"
@@ -263,6 +327,17 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
                   Объединить с «{draft.clientMatchSuggestion.name}»
                 </button>
               )}
+            </div>
+          )}
+
+          {draftConflicts.length > 0 && (
+            <div class="conflict-banner" role="alert">
+              <strong>⚠️ Конфликт расписания:</strong>
+              {draftConflicts.map((c, idx) => (
+                <div key={idx}>
+                  {c.personName}: {c.kind === 'overlap' ? 'пересечение по времени' : `перерыв всего ${c.gapMinutes} мин`} с «{c.otherShoot.topic}» ({c.otherShoot.time_start})
+                </div>
+              ))}
             </div>
           )}
 

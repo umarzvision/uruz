@@ -1,8 +1,8 @@
 import type { Shoot } from '../types/domain';
-import { buildTelHref } from '../lib/phone';
+import { buildTelHref, buildWhatsAppHref } from '../lib/phone';
 import { getStatusMeta } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
-import { formatRussianDate } from '../lib/time';
+import { formatRussianDate, getDushanbeParts } from '../lib/time';
 import { Dialog } from './Dialog';
 
 export type EntityTarget =
@@ -15,12 +15,19 @@ interface EntityDrawerProps {
   target: EntityTarget;
   onClose: () => void;
   onOpenShoot: (shoot: Shoot) => void;
+  onOpenDirectories?: () => void;
 }
 
-export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps) {
-  const { data } = useApp();
+export function EntityDrawer({
+  target,
+  onClose,
+  onOpenShoot,
+  onOpenDirectories,
+}: EntityDrawerProps) {
+  const { data, conflictsByShoot, now } = useApp();
   if (!target) return null;
 
+  const todayStr = getDushanbeParts(now).dateStr;
   let title = '';
   let subtitle = '';
   let shoots: Shoot[] = [];
@@ -30,7 +37,9 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
     if (!client) return null;
     title = client.name;
     shoots = data.shoots.filter((s) => s.client_id === client.id);
-    subtitle = `Заказчик · съёмок: ${shoots.length}`;
+    const upcomingCount = shoots.filter((s) => s.date && s.date >= todayStr && s.status !== 'cancelled').length;
+    const deliveredCount = shoots.filter((s) => s.status === 'delivered').length;
+    subtitle = `Заказчик · всего: ${shoots.length} · предстоят: ${upcomingCount} · сдано: ${deliveredCount}`;
   } else if (target.kind === 'person') {
     const person = data.people.find((p) => p.id === target.id);
     if (!person) return null;
@@ -40,7 +49,8 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
         s.host_ids.includes(person.id) ||
         s.crew.some((c) => c.person_id === person.id || c.name === person.full_name)
     );
-    subtitle = `${person.role_label} · назначено съёмок: ${shoots.length}`;
+    const upcomingCount = shoots.filter((s) => s.date && s.date >= todayStr && s.status !== 'cancelled').length;
+    subtitle = `${person.role_label} · всего: ${shoots.length} · в расписании: ${upcomingCount}`;
   } else if (target.kind === 'format') {
     const fmt = data.formats.find((f) => f.id === target.id);
     if (!fmt) return null;
@@ -59,8 +69,29 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
       ? data.formats.find((f) => f.id === target.id)
       : undefined;
 
+  const personEntity =
+    target.kind === 'person'
+      ? data.people.find((p) => p.id === target.id)
+      : undefined;
+
   return (
     <Dialog open={Boolean(target)} onClose={onClose} title={title} subtitle={subtitle} variant="sheet">
+      {personEntity?.phone && (
+        <div class="sub-action-bar" style={{ marginBottom: '14px', padding: 0 }}>
+          <a href={buildTelHref(personEntity.phone)} class="btn btn-sm btn-primary">
+            📞 {personEntity.phone}
+          </a>
+          <a
+            href={buildWhatsAppHref(personEntity.phone)}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-secondary"
+          >
+            WhatsApp
+          </a>
+        </div>
+      )}
+
       {target.kind === 'client' && clientContacts.length > 0 && (
         <div class="entity-block">
           <h3 class="entity-section-title">Контакты заказчика</h3>
@@ -101,6 +132,7 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
           <div class="day-shoots-list">
             {shoots.map((s) => {
               const st = getStatusMeta(s.status);
+              const hasConflict = Boolean(conflictsByShoot.get(s.id)?.length);
               return (
                 <button
                   key={s.id}
@@ -116,7 +148,10 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
                     <span class="status-dot" style={{ backgroundColor: st.color }} />
                   </div>
                   <div class="shoot-row-main">
-                    <div class="shoot-row-title">{s.topic}</div>
+                    <div class="shoot-row-top">
+                      <span class="shoot-row-title">{s.topic}</span>
+                      {hasConflict && <span title="Конфликт расписания">⚠️</span>}
+                    </div>
                     <div class="shoot-row-sub">
                       {formatRussianDate(s.date, { withYear: true })} · {st.label}
                     </div>
@@ -128,6 +163,21 @@ export function EntityDrawer({ target, onClose, onOpenShoot }: EntityDrawerProps
           </div>
         )}
       </div>
+
+      {onOpenDirectories && (
+        <div class="dialog-actions">
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            onClick={() => {
+              onClose();
+              onOpenDirectories();
+            }}
+          >
+            📚 Открыть справочники
+          </button>
+        </div>
+      )}
     </Dialog>
   );
 }

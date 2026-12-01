@@ -9,14 +9,24 @@ import type {
   ParsedShootDraft,
   PersonEntity,
   Profile,
+  PushPreferences,
+  SavedView,
   Shoot,
+  ShootConflict,
+  ShootFilter,
   ShootHistoryEntry,
   ShootImportance,
   ShootPriority,
   ShootStatus,
   ThemeMode,
 } from '../types/domain';
+import { detectAllConflicts } from './conflicts';
 import { getSavedMapProvider, saveMapProvider } from './maps';
+import {
+  checkAndFireLocalReminders,
+  loadPushPreferences,
+  savePushPreferences,
+} from './notifications';
 import { normalizeTjPhone } from './phone';
 import {
   createSeedData,
@@ -31,6 +41,9 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { applyTheme, getStoredTheme } from './theme';
 import { dushanbeToEpochMs, getDushanbeParts } from './time';
+
+const SAVED_VIEWS_KEY = 'anjom_saved_views_v1';
+const CONFLICT_THRESHOLD_KEY = 'anjom_conflict_threshold_min';
 
 export interface SaveDraftOptions {
   asDraft?: boolean;
@@ -52,8 +65,16 @@ interface AppContextValue {
   theme: ThemeMode;
   mapProvider: MapProvider;
   now: Date;
+  conflictsByShoot: Map<string, ShootConflict[]>;
+  conflictThresholdMinutes: number;
+  pushPrefs: PushPreferences;
+  savedViews: SavedView[];
   setTheme: (mode: ThemeMode) => void;
   setMapProvider: (provider: MapProvider) => void;
+  setConflictThresholdMinutes: (minutes: number) => Promise<void>;
+  setPushPrefs: (prefs: PushPreferences) => void;
+  saveFilterView: (name: string, filters: ShootFilter) => Promise<void>;
+  deleteFilterView: (id: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
   signInWithMagicLink: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -62,6 +83,13 @@ interface AppContextValue {
   updateShoot: (shootId: string, patch: Partial<Shoot>, historyAction?: string) => Promise<void>;
   duplicateShoot: (shoot: Shoot) => Promise<Shoot>;
   deleteShoot: (shootId: string) => Promise<void>;
+  upsertFormat: (fmt: Partial<FormatEntity> & { name: string }) => Promise<FormatEntity>;
+  upsertClient: (cli: Partial<ClientEntity> & { name: string }) => Promise<ClientEntity>;
+  mergeClients: (sourceId: string, targetId: string) => Promise<void>;
+  upsertPerson: (person: Partial<PersonEntity> & { full_name: string }) => Promise<PersonEntity>;
+  mergePeople: (sourceId: string, targetId: string) => Promise<void>;
+  upsertContact: (contact: Partial<ContactEntity> & { name: string }) => Promise<ContactEntity>;
+  applyFormatChecklistToShoot: (shootId: string, formatId: string) => Promise<void>;
   resetDemoData: () => void;
   canEditShoots: boolean;
   canManageTeam: boolean;
@@ -91,6 +119,32 @@ export function triggerHaptic(ms = 10): void {
   }
 }
 
+function loadLocalSavedViews(): SavedView[] {
+  try {
+    const raw = localStorage.getItem(SAVED_VIEWS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [
+    { id: 'preset-vip', name: '★ Ключевые заказчики', filters: { importance: 'vip' } },
+    { id: 'preset-high', name: '🔥 Срочные съёмки', filters: { priority: 'high' } },
+  ];
+}
+
+function loadLocalThreshold(): number {
+  try {
+    const v = Number(localStorage.getItem(CONFLICT_THRESHOLD_KEY));
+    if (Number.isFinite(v) && v >= 0 && v <= 240) return v;
+  } catch {
+    // ignore
+  }
+  return 45;
+}
+
 export function AppProvider({ children }: { children: ComponentChildren }) {
   const [data, setData] = useState<CachedWorkspaceData>(() => loadCachedData());
   const [queue, setQueue] = useState<SyncQueueItem[]>(() => loadSyncQueue());
@@ -103,11 +157,14 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
   const [mapProvider, setMapProviderState] = useState<MapProvider>(() => getSavedMapProvider());
   const [now, setNow] = useState<Date>(() => new Date());
+  const [conflictThresholdMinutes, setConflictThresholdState] = useState<number>(() => loadLocalThreshold());
+  const [pushPrefs, setPushPrefsState] = useState<PushPreferences>(() => loadPushPreferences());
+  const [savedViews, setSavedViews] = useState<SavedView[]>(() => loadLocalSavedViews());
 
   const supabase = useMemo(() => getSupabaseClient(), []);
   const isDemoMode = !isSupabaseConfigured();
 
-  // Live ticker every 30s for countdown accuracy
+  // Live ticker every 30s for countdown + local reminder notifications
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
@@ -144,6 +201,19 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     setMapProviderState(provider);
     saveMapProvider(provider);
   }, []);
+
+  const setPushPrefs = useCallback((prefs: PushPreferences) => {
+    setPushPrefsState(prefs);
+    savePushPreferences(prefs);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(savedViews));
+    } catch {
+      // ignore
+    }
+  }, [savedViews]);
 
   // Persist local cache
   useEffect(() => {
@@ -216,6 +286,18 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         profiles: (profilesRes.data ?? []) as Profile[],
         lastSyncedAt: new Date().toISOString(),
       });
+
+      // Optionally load Stage 2 tables if migration 002 was applied
+      const [{ data: viewsData }, { data: settingData }] = await Promise.all([
+        supabase.from('saved_views').select('*').order('created_at'),
+        supabase.from('app_settings').select('value').eq('key', 'conflict_threshold_minutes').maybeSingle(),
+      ]);
+      if (Array.isArray(viewsData) && viewsData.length > 0) {
+        setSavedViews(viewsData.map((v) => ({ id: v.id, name: v.name, filters: v.filters })));
+      }
+      if (settingData && typeof settingData.value === 'number') {
+        setConflictThresholdState(settingData.value);
+      }
     } catch {
       // Keep offline cache silently
     } finally {
@@ -261,7 +343,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     }
   }, [supabase, session, queue, refreshFromRemote]);
 
-  // Flush queue on reconnect + initial sync + Realtime subscriptions
   const flushingRef = useRef(false);
   useEffect(() => {
     if (!supabase || !session) return;
@@ -323,6 +404,11 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     );
   }, [isDemoMode, data.profiles, session]);
 
+  // Check local reminders whenever `now` ticks
+  useEffect(() => {
+    checkAndFireLocalReminders(data.shoots, pushPrefs, currentProfile, now);
+  }, [now, data.shoots, pushPrefs, currentProfile]);
+
   const enqueueAndSync = useCallback(
     async (items: SyncQueueItem[]) => {
       if (!supabase || !session) return;
@@ -370,7 +456,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       let nextPeople = data.people;
       let nextContacts = data.contacts;
 
-      // 1. Resolve or create Format
       let formatId = draft.formatId;
       let checklistFromFormat: string[] = [];
       if (!formatId && draft.format.trim()) {
@@ -395,7 +480,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         checklistFromFormat = nextFormats.find((f) => f.id === formatId)?.default_checklist ?? [];
       }
 
-      // 2. Resolve or create Client
       let clientId = opts.mergeClientId ?? draft.clientId;
       if (!clientId && draft.client.trim()) {
         const key = normalizeEntityKey(draft.client);
@@ -415,7 +499,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         }
       }
 
-      // 3. Resolve or create Hosts
       const resolvedHostIds: string[] = [];
       for (const hName of draft.hosts) {
         const clean = hName.trim();
@@ -438,7 +521,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         }
       }
 
-      // 4. Resolve or create Contact
       let contactId = draft.contactId;
       const normPhone = normalizeTjPhone(draft.contactPhone);
       if (!contactId && (normPhone || draft.contactName.trim())) {
@@ -504,11 +586,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         changed_by: currentProfile?.id ?? null,
         changed_by_name: currentProfile?.full_name ?? 'Команда',
         action: opts.asDraft ? 'created_draft' : 'created',
-        changes: {
-          topic: newShoot.topic,
-          status: newShoot.status,
-          date: newShoot.date,
-        },
+        changes: { topic: newShoot.topic, status: newShoot.status, date: newShoot.date },
         created_at: nowIso,
       };
 
@@ -624,6 +702,250 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     [updateShoot]
   );
 
+  // Stage 2: Dictionary CRUD & Duplicate Merge
+  const upsertFormat = useCallback(
+    async (fmt: Partial<FormatEntity> & { name: string }): Promise<FormatEntity> => {
+      const nowIso = new Date().toISOString();
+      const item: FormatEntity = {
+        id: fmt.id || makeUuid(),
+        name: fmt.name.trim(),
+        color: fmt.color || '#F97316',
+        default_checklist: fmt.default_checklist ?? [],
+      };
+      setData((prev) => {
+        const exists = prev.formats.some((f) => f.id === item.id);
+        return {
+          ...prev,
+          formats: exists
+            ? prev.formats.map((f) => (f.id === item.id ? item : f))
+            : [...prev.formats, item],
+        };
+      });
+      await enqueueAndSync([{ id: makeUuid(), op: 'upsert_format', payload: item, createdAt: nowIso }]);
+      return item;
+    },
+    [enqueueAndSync]
+  );
+
+  const upsertClient = useCallback(
+    async (cli: Partial<ClientEntity> & { name: string }): Promise<ClientEntity> => {
+      const nowIso = new Date().toISOString();
+      const item: ClientEntity = {
+        id: cli.id || makeUuid(),
+        name: cli.name.trim(),
+        normalized_name: normalizeEntityKey(cli.name),
+        notes: cli.notes ?? '',
+      };
+      setData((prev) => {
+        const exists = prev.clients.some((c) => c.id === item.id);
+        return {
+          ...prev,
+          clients: exists
+            ? prev.clients.map((c) => (c.id === item.id ? item : c))
+            : [...prev.clients, item],
+        };
+      });
+      await enqueueAndSync([{ id: makeUuid(), op: 'upsert_client', payload: item, createdAt: nowIso }]);
+      return item;
+    },
+    [enqueueAndSync]
+  );
+
+  const mergeClients = useCallback(
+    async (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      const nowIso = new Date().toISOString();
+      const syncBatch: SyncQueueItem[] = [];
+
+      setData((prev) => {
+        const nextShoots = prev.shoots.map((s) => {
+          if (s.client_id !== sourceId) return s;
+          const updated = { ...s, client_id: targetId, updated_at: nowIso };
+          syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: updated, createdAt: nowIso });
+          return updated;
+        });
+        const nextContacts = prev.contacts.map((c) => {
+          if (c.client_id !== sourceId) return c;
+          const updated = { ...c, client_id: targetId };
+          syncBatch.push({ id: makeUuid(), op: 'upsert_contact', payload: updated, createdAt: nowIso });
+          return updated;
+        });
+        return {
+          ...prev,
+          shoots: nextShoots,
+          contacts: nextContacts,
+          clients: prev.clients.filter((c) => c.id !== sourceId),
+        };
+      });
+
+      await enqueueAndSync(syncBatch);
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('clients').delete().eq('id', sourceId);
+      }
+      triggerHaptic(12);
+    },
+    [enqueueAndSync, supabase, session]
+  );
+
+  const upsertPerson = useCallback(
+    async (person: Partial<PersonEntity> & { full_name: string }): Promise<PersonEntity> => {
+      const nowIso = new Date().toISOString();
+      const item: PersonEntity = {
+        id: person.id || makeUuid(),
+        full_name: person.full_name.trim(),
+        role_label: person.role_label?.trim() || 'Ведущий',
+        phone: normalizeTjPhone(person.phone ?? ''),
+        is_host: person.is_host ?? true,
+      };
+      setData((prev) => {
+        const exists = prev.people.some((p) => p.id === item.id);
+        return {
+          ...prev,
+          people: exists
+            ? prev.people.map((p) => (p.id === item.id ? item : p))
+            : [...prev.people, item],
+        };
+      });
+      await enqueueAndSync([{ id: makeUuid(), op: 'upsert_person', payload: item, createdAt: nowIso }]);
+      return item;
+    },
+    [enqueueAndSync]
+  );
+
+  const mergePeople = useCallback(
+    async (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      const nowIso = new Date().toISOString();
+      const targetPerson = data.people.find((p) => p.id === targetId);
+      const syncBatch: SyncQueueItem[] = [];
+
+      setData((prev) => {
+        const nextShoots = prev.shoots.map((s) => {
+          const hasHost = s.host_ids.includes(sourceId);
+          const hasCrew = s.crew.some((c) => c.person_id === sourceId);
+          if (!hasHost && !hasCrew) return s;
+
+          const host_ids = hasHost
+            ? Array.from(new Set(s.host_ids.map((id) => (id === sourceId ? targetId : id))))
+            : s.host_ids;
+          const crew = hasCrew
+            ? s.crew.map((c) =>
+                c.person_id === sourceId
+                  ? { ...c, person_id: targetId, name: targetPerson?.full_name || c.name }
+                  : c
+              )
+            : s.crew;
+          const updated = { ...s, host_ids, crew, updated_at: nowIso };
+          syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: updated, createdAt: nowIso });
+          return updated;
+        });
+
+        return {
+          ...prev,
+          shoots: nextShoots,
+          people: prev.people.filter((p) => p.id !== sourceId),
+        };
+      });
+
+      await enqueueAndSync(syncBatch);
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('people').delete().eq('id', sourceId);
+      }
+      triggerHaptic(12);
+    },
+    [data.people, enqueueAndSync, supabase, session]
+  );
+
+  const upsertContact = useCallback(
+    async (contact: Partial<ContactEntity> & { name: string }): Promise<ContactEntity> => {
+      const nowIso = new Date().toISOString();
+      const item: ContactEntity = {
+        id: contact.id || makeUuid(),
+        client_id: contact.client_id ?? null,
+        name: contact.name.trim(),
+        role: contact.role?.trim() ?? '',
+        phone: normalizeTjPhone(contact.phone ?? ''),
+      };
+      setData((prev) => {
+        const exists = prev.contacts.some((c) => c.id === item.id);
+        return {
+          ...prev,
+          contacts: exists
+            ? prev.contacts.map((c) => (c.id === item.id ? item : c))
+            : [...prev.contacts, item],
+        };
+      });
+      await enqueueAndSync([{ id: makeUuid(), op: 'upsert_contact', payload: item, createdAt: nowIso }]);
+      return item;
+    },
+    [enqueueAndSync]
+  );
+
+  const applyFormatChecklistToShoot = useCallback(
+    async (shootId: string, formatId: string) => {
+      const fmt = data.formats.find((f) => f.id === formatId);
+      const shoot = data.shoots.find((s) => s.id === shootId);
+      if (!fmt || !shoot || fmt.default_checklist.length === 0) return;
+
+      const existingLower = new Set(shoot.checklist.map((c) => c.text.trim().toLowerCase()));
+      const additions = fmt.default_checklist
+        .filter((t) => !existingLower.has(t.trim().toLowerCase()))
+        .map((text, idx) => ({ id: `chk-${Date.now()}-${idx}`, text, done: false }));
+      if (additions.length === 0) return;
+
+      await updateShoot(
+        shootId,
+        { checklist: [...shoot.checklist, ...additions] },
+        'checklist_updated'
+      );
+    },
+    [data.formats, data.shoots, updateShoot]
+  );
+
+  const setConflictThresholdMinutes = useCallback(
+    async (minutes: number) => {
+      const clamped = Math.max(0, Math.min(240, Math.round(minutes)));
+      setConflictThresholdState(clamped);
+      try {
+        localStorage.setItem(CONFLICT_THRESHOLD_KEY, String(clamped));
+      } catch {
+        // ignore
+      }
+      if (supabase && session && navigator.onLine) {
+        await supabase
+          .from('app_settings')
+          .upsert({ key: 'conflict_threshold_minutes', value: clamped });
+      }
+    },
+    [supabase, session]
+  );
+
+  const saveFilterView = useCallback(
+    async (name: string, filters: ShootFilter) => {
+      const view: SavedView = { id: makeUuid(), name: name.trim(), filters };
+      setSavedViews((prev) => [...prev, view]);
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('saved_views').insert({
+          id: view.id,
+          user_id: session.user.id,
+          name: view.name,
+          filters: view.filters,
+        });
+      }
+    },
+    [supabase, session]
+  );
+
+  const deleteFilterView = useCallback(
+    async (id: string) => {
+      setSavedViews((prev) => prev.filter((v) => v.id !== id));
+      if (supabase && session && navigator.onLine) {
+        await supabase.from('saved_views').delete().eq('id', id);
+      }
+    },
+    [supabase, session]
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = createSeedData();
     setData(fresh);
@@ -677,7 +999,6 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     isDemoMode || currentProfile?.role === 'admin' || currentProfile?.role === 'manager';
   const canManageTeam = isDemoMode || currentProfile?.role === 'admin';
 
-  // Sort active shoots chronologically for convenience
   const sortedData = useMemo<CachedWorkspaceData>(() => {
     const shoots = [...data.shoots]
       .filter((s) => !s.deleted_at)
@@ -692,6 +1013,11 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     return { ...data, shoots };
   }, [data]);
 
+  const conflictsByShoot = useMemo(
+    () => detectAllConflicts(sortedData.shoots, sortedData.people, conflictThresholdMinutes),
+    [sortedData.shoots, sortedData.people, conflictThresholdMinutes]
+  );
+
   const value: AppContextValue = {
     data: sortedData,
     session,
@@ -704,8 +1030,16 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     theme,
     mapProvider,
     now,
+    conflictsByShoot,
+    conflictThresholdMinutes,
+    pushPrefs,
+    savedViews,
     setTheme,
     setMapProvider,
+    setConflictThresholdMinutes,
+    setPushPrefs,
+    saveFilterView,
+    deleteFilterView,
     signInWithPassword,
     signInWithMagicLink,
     signOut,
@@ -714,6 +1048,13 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     updateShoot,
     duplicateShoot,
     deleteShoot,
+    upsertFormat,
+    upsertClient,
+    mergeClients,
+    upsertPerson,
+    mergePeople,
+    upsertContact,
+    applyFormatChecklistToShoot,
     resetDemoData,
     canEditShoots,
     canManageTeam,

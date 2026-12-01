@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { Shoot } from './types/domain';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Shoot, ShootFilter } from './types/domain';
 import { AppProvider, useApp } from './lib/store';
 import { getDushanbeParts } from './lib/time';
 import { AuthScreen } from './components/AuthModal';
 import { CalendarView } from './components/CalendarView';
+import { CommandPalette } from './components/CommandPalette';
+import { DirectoriesModal } from './components/DirectoriesModal';
 import { EntityDrawer, type EntityTarget } from './components/EntityDrawer';
 import { HomeView } from './components/HomeView';
 import { MoreSheet } from './components/MoreSheet';
@@ -28,11 +30,30 @@ function AppShell() {
   const [desktopRightMode, setDesktopRightMode] = useState<'calendar' | 'details'>('calendar');
   const [parseOpen, setParseOpen] = useState(false);
   const [sharedText, setSharedText] = useState('');
-  const [moreState, setMoreState] = useState<{ open: boolean; tab: 'upcoming' | 'settings' }>({
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [dirsOpen, setDirsOpen] = useState(false);
+  const [moreState, setMoreState] = useState<{
+    open: boolean;
+    tab: 'upcoming' | 'settings';
+    filter?: ShootFilter;
+  }>({
     open: false,
     tab: 'upcoming',
   });
   const [entityTarget, setEntityTarget] = useState<EntityTarget>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  // Global Ctrl/Cmd+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Handle Web Share Target (?share=1&text=...)
   useEffect(() => {
@@ -75,7 +96,25 @@ function AppShell() {
   };
 
   return (
-    <div class="app-shell">
+    <div
+      class="app-shell"
+      onTouchStart={(e) => {
+        if (window.scrollY <= 4) {
+          touchStartY.current = e.touches[0]?.clientY ?? null;
+        } else {
+          touchStartY.current = null;
+        }
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartY.current === null) return;
+        const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+        const dy = endY - touchStartY.current;
+        touchStartY.current = null;
+        if (dy > 90 && window.scrollY <= 4) {
+          setCmdOpen(true);
+        }
+      }}
+    >
       <header class="top-bar">
         <div class="top-bar-left">
           <button
@@ -106,6 +145,16 @@ function AppShell() {
         </div>
 
         <div class="top-bar-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            onClick={() => setCmdOpen(true)}
+            aria-label="Поиск и команды (Ctrl/Cmd+K)"
+            title="Поиск (⌘K)"
+          >
+            🔍
+          </button>
+
           <button
             type="button"
             class={`icon-btn mobile-only ${mobileTab === 'calendar' ? 'is-active' : ''}`}
@@ -147,7 +196,7 @@ function AppShell() {
         <div class={`pane-left ${mobileTab === 'calendar' ? 'mobile-hidden' : ''}`}>
           <HomeView
             onOpenShoot={handleOpenShoot}
-            onOpenUpcoming={() => setMoreState({ open: true, tab: 'upcoming' })}
+            onOpenUpcoming={() => setMoreState({ open: true, tab: 'upcoming', filter: {} })}
             onOpenCalendar={() => setMobileTab('calendar')}
             onOpenCreate={() => {
               setSharedText('');
@@ -189,7 +238,6 @@ function AppShell() {
         </div>
       </main>
 
-      {/* Mobile Details Modal (on desktop it renders in right pane!) */}
       <div class="mobile-only-dialog">
         {typeof window !== 'undefined' && window.innerWidth < 900 && (
           <ShootDetailsPanel
@@ -218,14 +266,39 @@ function AppShell() {
         target={entityTarget}
         onClose={() => setEntityTarget(null)}
         onOpenShoot={handleOpenShoot}
+        onOpenDirectories={() => setDirsOpen(true)}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onOpenShoot={handleOpenShoot}
+        onOpenEntity={setEntityTarget}
+        onOpenCreate={() => {
+          setSharedText('');
+          setParseOpen(true);
+        }}
+        onOpenFilterView={(filter) =>
+          setMoreState({ open: true, tab: 'upcoming', filter })
+        }
+        onOpenDirectories={() => setDirsOpen(true)}
+        onOpenSettings={() => setMoreState({ open: true, tab: 'settings' })}
+      />
+
+      <DirectoriesModal
+        open={dirsOpen}
+        onClose={() => setDirsOpen(false)}
+        onOpenEntity={setEntityTarget}
       />
 
       <MoreSheet
-        key={moreState.open ? moreState.tab : 'closed'}
+        key={moreState.open ? `${moreState.tab}-${JSON.stringify(moreState.filter ?? {})}` : 'closed'}
         open={moreState.open}
         initialTab={moreState.tab}
+        initialFilter={moreState.filter}
         onClose={() => setMoreState((prev) => ({ ...prev, open: false }))}
         onOpenShoot={handleOpenShoot}
+        onOpenDirectories={() => setDirsOpen(true)}
       />
     </div>
   );

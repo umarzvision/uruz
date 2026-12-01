@@ -1371,3 +1371,139 @@ dialog.anjom-dialog--sheet .dialog-surface {
   color: var(--muted);
   text-align: center;
 }
+
+/* Stage 2 Additions: Command Palette, Conflicts, Directories, Filters */
+.cmd-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cmd-search-input {
+  width: 100%;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  padding: 12px 14px;
+  font-size: 1rem;
+  outline: none;
+}
+
+.cmd-search-input:focus {
+  border-color: var(--accent);
+}
+
+.cmd-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cmd-group-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cmd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmd-commands-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cmd-command-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cmd-command-btn:hover {
+  border-color: var(--accent);
+}
+
+.conflict-banner {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: var(--text);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.conflict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dup-pair-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.entity-row--btn {
+  width: 100%;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  min-height: 46px;
+}
+
+.entity-row-link {
+  background: none;
+  border: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.saved-view-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chip-x {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 4px 6px;
+}
+
+.entity-checklist-preview {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}

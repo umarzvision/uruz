@@ -46,6 +46,8 @@ export function ShootDetailsPanel({
     updateShoot,
     duplicateShoot,
     deleteShoot,
+    applyFormatChecklistToShoot,
+    conflictsByShoot,
     canEditShoots,
   } = useApp();
 
@@ -64,6 +66,7 @@ export function ShootDetailsPanel({
   const resolved = resolveShootEntities(liveShoot, data);
   const status = getStatusMeta(liveShoot.status);
   const history = data.history.filter((h) => h.shoot_id === liveShoot.id);
+  const shootConflicts = conflictsByShoot.get(liveShoot.id) ?? [];
 
   const flashToast = (msg: string) => {
     setToast(msg);
@@ -135,6 +138,26 @@ export function ShootDetailsPanel({
   const body = (
     <div class="details-wrap">
       {toast && <div class="inline-toast">{toast}</div>}
+
+      {shootConflicts.length > 0 && (
+        <div class="conflict-banner" role="alert">
+          <strong>⚠️ Конфликт расписания:</strong>
+          {shootConflicts.map((c, idx) => (
+            <div key={idx} class="conflict-row">
+              <span>
+                {c.personName}: {c.kind === 'overlap' ? 'пересечение' : `пауза ${c.gapMinutes} мин`} с «{c.otherShoot.topic}» ({c.otherShoot.time_start})
+              </span>
+              <button
+                type="button"
+                class="inline-link-pill"
+                onClick={() => onSelectShoot(c.otherShoot)}
+              >
+                Открыть
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div class="details-top-badges">
         {resolved.format ? (
@@ -380,7 +403,18 @@ export function ShootDetailsPanel({
 
       {/* Checklist */}
       <div class="details-block">
-        <h3 class="entity-section-title">Чек-лист</h3>
+        <div class="details-footer-links" style={{ marginBottom: '8px' }}>
+          <h3 class="entity-section-title" style={{ margin: 0 }}>Чек-лист</h3>
+          {resolved.format && resolved.format.default_checklist.length > 0 && (
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              onClick={() => applyFormatChecklistToShoot(liveShoot.id, resolved.format!.id)}
+            >
+              + Шаблон «{resolved.format.name}»
+            </button>
+          )}
+        </div>
         {liveShoot.checklist.length > 0 && (
           <ul class="checklist-ul">
             {liveShoot.checklist.map((item) => (

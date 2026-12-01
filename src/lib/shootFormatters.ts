@@ -77,7 +77,11 @@ function toIcsUtc(ms: number): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 }
 
-export function buildShootIcs(resolved: ShootResolved): string {
+function escapeIcsText(val: string): string {
+  return val.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+function buildIcsEventLines(resolved: ShootResolved): string[] {
   const { shoot, format, client, hosts, contact } = resolved;
   const dateStr = shoot.date || addDaysToDateStr('2026-12-01', 0);
   const startMs = dushanbeToEpochMs(dateStr, shoot.time_start || '09:00');
@@ -95,26 +99,67 @@ export function buildShootIcs(resolved: ShootResolved): string {
     shoot.notes,
   ]
     .filter(Boolean)
-    .join('\\n');
+    .join('\n');
 
   return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Ustokhona//Anjom//RU',
-    'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${shoot.id}@anjom.ustokhona.tj`,
     `DTSTAMP:${toIcsUtc(Date.now())}`,
     `DTSTART:${toIcsUtc(startMs)}`,
     `DTEND:${toIcsUtc(endMs)}`,
-    `SUMMARY:${summary.replace(/\n/g, ' ')}`,
-    location ? `LOCATION:${location.replace(/\n/g, ' ')}` : '',
-    desc ? `DESCRIPTION:${desc.replace(/\n/g, '\\n')}` : '',
+    `SUMMARY:${escapeIcsText(summary)}`,
+    ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
+    ...(desc ? [`DESCRIPTION:${escapeIcsText(desc)}`] : []),
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'TRIGGER:-PT2H',
+    `DESCRIPTION:${escapeIcsText(`Съёмка через 2 часа: ${shoot.topic}`)}`,
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'TRIGGER:-PT30M',
+    `DESCRIPTION:${escapeIcsText(`Съёмка через 30 минут: ${shoot.topic}`)}`,
+    'END:VALARM',
     'END:VEVENT',
+  ];
+}
+
+export function buildShootIcs(resolved: ShootResolved): string {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Ustokhona//Anjom//RU',
+    'CALSCALE:GREGORIAN',
+    'X-WR-TIMEZONE:Asia/Dushanbe',
+    ...buildIcsEventLines(resolved),
     'END:VCALENDAR',
-  ]
-    .filter(Boolean)
-    .join('\r\n');
+  ].join('\r\n');
+}
+
+export function buildFullCalendarIcs(
+  shoots: Shoot[],
+  dicts: {
+    formats: FormatEntity[];
+    clients: ClientEntity[];
+    people: PersonEntity[];
+    contacts: ContactEntity[];
+  }
+): string {
+  const eventLines: string[] = [];
+  for (const s of shoots) {
+    if (s.deleted_at || s.status === 'cancelled' || !s.date) continue;
+    eventLines.push(...buildIcsEventLines(resolveShootEntities(s, dicts)));
+  }
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Ustokhona//Anjom//RU',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:Anjom — съёмки команды',
+    'X-WR-TIMEZONE:Asia/Dushanbe',
+    ...eventLines,
+    'END:VCALENDAR',
+  ].join('\r\n');
 }
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/calendar;charset=utf-8'): void {

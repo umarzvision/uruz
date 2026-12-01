@@ -93,3 +93,36 @@ npm run build          # проверка TypeScript и продакшен-сб�
 1. Поднимите self-hosted Supabase (через Docker Compose) или обычный PostgreSQL 15+.
 2. Перенесите данные стандартным `pg_dump` / `pg_restore`.
 3. Замените `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` на адрес вашего офисного сервера.
+
+---
+
+## Настройка возможностей Этапа 2 (Claude AI и живой .ics-календарь)
+
+### 1. Примените вторую миграцию БД
+В Supabase откройте **SQL Editor** → **New query**, вставьте содержимое [`supabase/migrations/002_stage2_push_and_views.sql`](supabase/migrations/002_stage2_push_and_views.sql) и нажмите **Run**.
+
+### 2. Включите ИИ-парсер на Claude API (Edge Function)
+Ключ Claude API хранится только на сервере Supabase и никогда не попадает в браузер.
+
+1. Установите [Supabase CLI](https://supabase.com/docs/guides/cli) на компьютер и войдите:
+   ```bash
+   supabase login
+   supabase link --project-ref ВАШ_PROJECT_ID
+   ```
+2. Задайте секретный ключ Anthropic Claude API:
+   ```bash
+   supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+   ```
+   *(Альтернатива для будущего офисного сервера с Ollama: `supabase secrets set OLLAMA_URL=https://...`)*
+3. Задеплойте функцию разбора:
+   ```bash
+   supabase functions deploy parse-summary
+   ```
+Теперь при неполном саммари кнопка **«✨ Уточнить через Claude AI»** на экране создания/проверки будет вызывать эту серверную функцию.
+
+### 3. Включите подписку на календарь (.ics) для Apple / Google Calendar
+```bash
+supabase secrets set ICS_FEED_TOKEN=придумайте-длинный-секретный-токен
+supabase functions deploy ics-feed
+```
+После этого ссылку вида `https://ВАШ_PROJECT_ID.supabase.co/functions/v1/ics-feed?token=ВАШ_ТОКЕН` можно добавить в Apple Calendar («Файл → Новая подписка на календарь») или Google Calendar («Добавить по URL»).

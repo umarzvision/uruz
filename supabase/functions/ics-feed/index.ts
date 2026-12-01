@@ -65,8 +65,10 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join(' ');
     const hosts = (s.host_ids ?? []).map((id: string) => peopleMap.get(id)).filter(Boolean);
+    const operators = (s.operator_ids ?? []).map((id: string) => peopleMap.get(id)).filter(Boolean);
     const desc = [
-      hosts.length ? `Ведущий: ${hosts.join(', ')}` : '',
+      hosts.length ? `Автор: ${hosts.join(', ')}` : '',
+      operators.length ? `Оператор: ${operators.join(', ')}` : '',
       s.notes || '',
     ]
       .filter(Boolean)

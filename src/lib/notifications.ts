@@ -155,6 +155,7 @@ export function checkAndFireLocalReminders(
     if (prefs.onlyMyShoots && currentProfile?.person_id) {
       const assigned =
         s.host_ids.includes(currentProfile.person_id) ||
+        (s.operator_ids ?? []).includes(currentProfile.person_id) ||
         s.crew.some((c) => c.person_id === currentProfile.person_id);
       if (!assigned) continue;
     }

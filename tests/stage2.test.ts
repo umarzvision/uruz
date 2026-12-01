@@ -42,7 +42,7 @@ describe('Этап 2: конфликты, фильтры и .ics', () => {
       'Ведущий: Субхон Джалилов\nДата: 10.12.2026\nВремя: 14:30',
       { referenceNow: REF_NOW, dictionaries: SEED }
     );
-    const conflicts = findDraftConflicts(draft, draft.hosts, existing, SEED.people, 45);
+    const conflicts = findDraftConflicts(draft, draft.hosts, draft.operators, existing, SEED.people, 45);
     expect(conflicts.length).toBe(1);
     expect(conflicts[0].kind).toBe('overlap');
   });

@@ -104,9 +104,10 @@ export function createSeedData(): CachedWorkspaceData {
     {
       id: '33333333-3333-4333-8333-333333333301',
       full_name: 'Субхон Джалилов',
-      role_label: 'Ведущий',
+      role_label: 'Автор',
       phone: '+992 90 100 2020',
       is_host: true,
+      is_operator: false,
     },
     {
       id: '33333333-3333-4333-8333-333333333302',
@@ -114,13 +115,15 @@ export function createSeedData(): CachedWorkspaceData {
       role_label: 'Оператор',
       phone: '+992 93 555 1122',
       is_host: false,
+      is_operator: true,
     },
     {
       id: '33333333-3333-4333-8333-333333333303',
       full_name: 'Мадина Саидова',
-      role_label: 'Ведущая',
+      role_label: 'Автор',
       phone: '+992 98 777 3344',
       is_host: true,
+      is_operator: false,
     },
   ];
 
@@ -148,7 +151,8 @@ export function createSeedData(): CachedWorkspaceData {
       client_id: clients[0].id,
       topic: 'Акция Чархи икбол',
       host_ids: [people[0].id],
-      crew: [{ person_id: people[1].id, name: people[1].full_name, role: 'Оператор' }],
+      operator_ids: [people[1].id],
+      crew: [],
       address: 'Айни, 50/2, БЦ Созидание',
       landmark: 'Скорая',
       date: today,
@@ -167,7 +171,7 @@ export function createSeedData(): CachedWorkspaceData {
       notes: 'Встреча у центрального входа БЦ за 15 минут до начала.',
       attachments: [],
       raw_text:
-        'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nВедущий: Субхон Джалилов\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер',
+        'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nОператор: Фарход Каримов\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер',
       created_at: nowIso,
       updated_at: nowIso,
     },
@@ -177,7 +181,8 @@ export function createSeedData(): CachedWorkspaceData {
       client_id: clients[1].id,
       topic: 'Кэшбэк в супермаркетах',
       host_ids: [people[2].id],
-      crew: [{ person_id: people[1].id, name: people[1].full_name, role: 'Оператор' }],
+      operator_ids: [people[1].id],
+      crew: [],
       address: 'Рудаки, 89, ТЦ Пайкар',
       landmark: 'ЦУМ',
       date: tomorrow,
@@ -205,6 +210,7 @@ export function createSeedData(): CachedWorkspaceData {
       client_id: clients[0].id,
       topic: 'Итоги года с директором',
       host_ids: [people[0].id],
+      operator_ids: [],
       crew: [],
       address: 'Бохтар, 37/1, офис ЗетМобайл',
       landmark: 'Театр Оперы и балета',
@@ -266,7 +272,15 @@ export function loadCachedData(): CachedWorkspaceData {
     if (raw) {
       const parsed = JSON.parse(raw) as CachedWorkspaceData;
       if (parsed && Array.isArray(parsed.shoots) && Array.isArray(parsed.formats)) {
-        return parsed;
+        return {
+          ...parsed,
+          shoots: parsed.shoots.map((s) => ({
+            ...s,
+            host_ids: Array.isArray(s.host_ids) ? s.host_ids : [],
+            operator_ids: Array.isArray(s.operator_ids) ? s.operator_ids : [],
+            crew: Array.isArray(s.crew) ? s.crew : [],
+          })),
+        };
       }
     }
   } catch {

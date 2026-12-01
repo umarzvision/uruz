@@ -27,6 +27,7 @@ type FieldKey =
   | 'client'
   | 'topic'
   | 'host'
+  | 'operator'
   | 'crew'
   | 'address'
   | 'landmark'
@@ -50,11 +51,15 @@ const LABEL_MAP: Array<{ field: FieldKey; aliases: string[] }> = [
   },
   {
     field: 'host',
-    aliases: ['ведущий', 'ведущая', 'ведущие', 'спикер', 'блогер', 'корреспондент', 'ровӣ', 'рови', 'муҷрӣ', 'мучри', 'баранда'],
+    aliases: ['автор текста', 'авторы', 'автор', 'муаллиф', 'ведущий', 'ведущая', 'ведущие', 'спикер', 'блогер', 'корреспондент', 'ровӣ', 'рови', 'муҷрӣ', 'мучри', 'баранда'],
+  },
+  {
+    field: 'operator',
+    aliases: ['оператор съёмки', 'оператор съемки', 'операторы', 'оператор', 'видеограф', 'камерамен', 'наворбардор'],
   },
   {
     field: 'crew',
-    aliases: ['оператор', 'звукорежиссёр', 'звукорежиссер', 'звук', 'монтажёр', 'монтажер', 'водитель', 'съёмочная группа', 'команда', 'группа', 'наворбардор'],
+    aliases: ['звукорежиссёр', 'звукорежиссер', 'звук', 'монтажёр', 'монтажер', 'водитель', 'съёмочная группа', 'команда', 'группа'],
   },
   {
     field: 'address',
@@ -639,6 +644,7 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
   let clientRaw = '';
   let topic = '';
   const hostNames: string[] = [];
+  const operatorNames: string[] = [];
   const crew: CrewMember[] = [];
   let addressRaw = '';
   let landmarkRaw = '';
@@ -675,6 +681,9 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
             break;
           case 'host':
             hostNames.push(...value.split(/[,;/]+/).map((s) => s.trim()).filter(Boolean));
+            break;
+          case 'operator':
+            operatorNames.push(...value.split(/[,;/]+/).map((s) => s.trim()).filter(Boolean));
             break;
           case 'crew': {
             const roleTitle = alias.charAt(0).toUpperCase() + alias.slice(1);
@@ -785,6 +794,7 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
   }
 
   const hostMatch = matchHostsFromDictionary(hostNames, dicts.people);
+  const operatorMatch = matchHostsFromDictionary(operatorNames, dicts.people);
 
   // Match contact against dictionary by phone
   let contactId: string | null = null;
@@ -807,6 +817,8 @@ export function parseShootSummary(rawText: string, options: ParseOptions = {}): 
     topic,
     hosts: hostMatch.hosts,
     hostIds: hostMatch.hostIds,
+    operators: operatorMatch.hosts,
+    operatorIds: operatorMatch.hostIds,
     crew,
     address: addrRes.address,
     landmark,

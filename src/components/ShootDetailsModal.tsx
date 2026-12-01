@@ -260,26 +260,90 @@ export function ShootDetailsPanel({
           </div>
         )}
 
-        {resolved.hosts.length > 0 && (
-          <div class="detail-entity-row detail-entity-row--static">
-            <span class="de-icon" aria-hidden="true">🎙</span>
-            <span class="de-content">
-              <span class="de-label">Ведущие</span>
-              <span class="de-chips">
-                {resolved.hosts.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    class="inline-link-pill"
-                    onClick={() => onOpenEntity({ kind: 'person', id: h.id })}
-                  >
-                    {h.full_name}
-                  </button>
-                ))}
-              </span>
+        <div class="detail-entity-row detail-entity-row--static">
+          <span class="de-icon" aria-hidden="true">✍️</span>
+          <span class="de-content">
+            <span class="de-label">Авторы</span>
+            <span class="de-chips">
+              {resolved.hosts.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  class="inline-link-pill"
+                  onClick={() => onOpenEntity({ kind: 'person', id: h.id })}
+                >
+                  {h.full_name}
+                </button>
+              ))}
+              {resolved.hosts.length === 0 && <span class="meta-muted">Не назначен</span>}
             </span>
-          </div>
-        )}
+          </span>
+          {canEditShoots && data.people.length > 0 && (
+            <select
+              aria-label="Добавить автора"
+              class="inline-assign-select"
+              value=""
+              onChange={(e) => {
+                const pid = (e.target as HTMLSelectElement).value;
+                if (!pid) return;
+                const next = liveShoot.host_ids.includes(pid)
+                  ? liveShoot.host_ids.filter((id) => id !== pid)
+                  : [...liveShoot.host_ids, pid];
+                updateShoot(liveShoot.id, { host_ids: next }, 'updated');
+              }}
+            >
+              <option value="">± Автор</option>
+              {data.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {liveShoot.host_ids.includes(p.id) ? `✓ ${p.full_name}` : p.full_name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div class="detail-entity-row detail-entity-row--static">
+          <span class="de-icon" aria-hidden="true">🎥</span>
+          <span class="de-content">
+            <span class="de-label">Операторы</span>
+            <span class="de-chips">
+              {resolved.operators.map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  class="inline-link-pill"
+                  onClick={() => onOpenEntity({ kind: 'person', id: op.id })}
+                >
+                  {op.full_name}
+                </button>
+              ))}
+              {resolved.operators.length === 0 && <span class="meta-muted">Не назначен</span>}
+            </span>
+          </span>
+          {canEditShoots && data.people.length > 0 && (
+            <select
+              aria-label="Добавить или убрать оператора"
+              class="inline-assign-select"
+              value=""
+              onChange={(e) => {
+                const pid = (e.target as HTMLSelectElement).value;
+                if (!pid) return;
+                const cur = liveShoot.operator_ids ?? [];
+                const next = cur.includes(pid)
+                  ? cur.filter((id) => id !== pid)
+                  : [...cur, pid];
+                updateShoot(liveShoot.id, { operator_ids: next }, 'updated');
+              }}
+            >
+              <option value="">± Оператор</option>
+              {data.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {(liveShoot.operator_ids ?? []).includes(p.id) ? `✓ ${p.full_name}` : p.full_name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
 
         {liveShoot.crew.length > 0 && (
           <div class="detail-entity-row detail-entity-row--static">

@@ -39,9 +39,10 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
 
   // Person add / merge state
   const [newPersonName, setNewPersonName] = useState('');
-  const [newPersonRole, setNewPersonRole] = useState('Ведущий');
+  const [newPersonRole, setNewPersonRole] = useState('Оператор');
   const [newPersonPhone, setNewPersonPhone] = useState('');
-  const [newPersonHost, setNewPersonHost] = useState(true);
+  const [newPersonHost, setNewPersonHost] = useState(false);
+  const [newPersonOperator, setNewPersonOperator] = useState(true);
   const [mergeSourcePerson, setMergeSourcePerson] = useState('');
   const [mergeTargetPerson, setMergeTargetPerson] = useState('');
 
@@ -112,9 +113,10 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
     if (!newPersonName.trim()) return;
     await upsertPerson({
       full_name: newPersonName.trim(),
-      role_label: newPersonRole.trim() || 'Ведущий',
+      role_label: newPersonRole.trim() || (newPersonOperator ? 'Оператор' : 'Автор'),
       phone: newPersonPhone.trim(),
       is_host: newPersonHost,
+      is_operator: newPersonOperator,
     });
     setNewPersonName('');
     setNewPersonPhone('');
@@ -376,7 +378,10 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
           <div class="entity-list">
             {data.people.map((p) => {
               const count = data.shoots.filter(
-                (s) => s.host_ids.includes(p.id) || s.crew.some((c) => c.person_id === p.id)
+                (s) =>
+                  s.host_ids.includes(p.id) ||
+                  (s.operator_ids ?? []).includes(p.id) ||
+                  s.crew.some((c) => c.person_id === p.id)
               ).length;
               return (
                 <button
@@ -400,7 +405,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
 
           {canEditShoots && (
             <form class="settings-card" onSubmit={handleAddPerson}>
-              <h3 class="entity-section-title">Добавить ведущего или сотрудника</h3>
+              <h3 class="entity-section-title">Добавить оператора или автора</h3>
               <div class="form-grid-3">
                 <div class="field-box">
                   <label for="per-name">Имя</label>
@@ -410,7 +415,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
                     required
                     value={newPersonName}
                     onInput={(e) => setNewPersonName((e.target as HTMLInputElement).value)}
-                    placeholder="Субхон Джалилов"
+                    placeholder="Фарход Каримов"
                   />
                 </div>
                 <div class="field-box">
@@ -420,7 +425,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
                     type="text"
                     value={newPersonRole}
                     onInput={(e) => setNewPersonRole((e.target as HTMLInputElement).value)}
-                    placeholder="Ведущий / Оператор"
+                    placeholder="Оператор / Автор"
                   />
                 </div>
                 <div class="field-box">
@@ -434,14 +439,24 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
                   />
                 </div>
               </div>
-              <label class="checklist-item" style={{ marginTop: '8px' }}>
-                <input
-                  type="checkbox"
-                  checked={newPersonHost}
-                  onChange={(e) => setNewPersonHost((e.target as HTMLInputElement).checked)}
-                />
-                <span>Может назначаться ведущим</span>
-              </label>
+              <div class="settings-row-actions" style={{ marginTop: '8px' }}>
+                <label class="checklist-item">
+                  <input
+                    type="checkbox"
+                    checked={newPersonOperator}
+                    onChange={(e) => setNewPersonOperator((e.target as HTMLInputElement).checked)}
+                  />
+                  <span>Оператор</span>
+                </label>
+                <label class="checklist-item">
+                  <input
+                    type="checkbox"
+                    checked={newPersonHost}
+                    onChange={(e) => setNewPersonHost((e.target as HTMLInputElement).checked)}
+                  />
+                  <span>Автор</span>
+                </label>
+              </div>
               <button type="submit" class="btn btn-sm btn-primary" style={{ marginTop: '8px' }}>
                 Добавить сотрудника
               </button>

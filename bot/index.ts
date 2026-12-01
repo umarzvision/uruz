@@ -71,7 +71,7 @@ async function refineWithLlmIfNeeded(
 Заказчики: ${dicts.clients.map((c) => c.name).join(', ')}
 Ведущие: ${dicts.people.map((p) => p.full_name).join(', ')}
 
-Верни СТРОГО JSON с полями format, client, topic, hosts (array), address, landmark, date (YYYY-MM-DD), time_start (HH:MM), contact_phone (+992 XX XXX XXXX), contact_name, contact_role, notes:\n${rawText}`;
+Верни СТРОГО JSON с полями format, client, topic, hosts (array авторы), operators (array операторы), address, landmark, date (YYYY-MM-DD), time_start (HH:MM), contact_phone (+992 XX XXX XXXX), contact_name, contact_role, notes:\n${rawText}`;
 
   try {
     let rawJson = '';
@@ -116,6 +116,7 @@ async function refineWithLlmIfNeeded(
       client: p.client || draft.client,
       topic: p.topic || draft.topic,
       hosts: Array.isArray(p.hosts) && p.hosts.length ? p.hosts : draft.hosts,
+      operators: Array.isArray(p.operators) && p.operators.length ? p.operators : draft.operators,
       address: p.address || draft.address,
       landmark: p.landmark || draft.landmark,
       date: p.date || draft.date,
@@ -136,7 +137,8 @@ function formatPreviewCard(d: ParsedShootDraft): string {
     `🎬 <b>Формат:</b> ${d.format || '—'}`,
     `🏢 <b>Заказчик:</b> ${d.client || '—'}`,
     `📌 <b>Тема:</b> ${d.topic || '—'}`,
-    `🎙 <b>Ведущий:</b> ${d.hosts.join(', ') || '—'}`,
+    `✍️ <b>Автор:</b> ${d.hosts.join(', ') || '—'}`,
+    `🎥 <b>Оператор:</b> ${(d.operators ?? []).join(', ') || '—'}`,
     `📍 <b>Адрес:</b> ${d.address || '—'}${d.landmark ? ` (ориентир ${d.landmark})` : ''}`,
     `📅 <b>Дата:</b> ${d.date || '—'} ${d.timeStart ? `в ${d.timeStart}` : ''}`,
     `📞 <b>Контакт:</b> ${[d.contactPhone, d.contactName, d.contactRole].filter(Boolean).join(' — ') || '—'}`,
@@ -186,7 +188,7 @@ async function saveDraftToSupabase(d: ParsedShootDraft, asDraft: boolean) {
     }
   }
 
-  // Hosts
+  // Authors (host_ids)
   const hostIds: string[] = [];
   for (const hName of d.hosts) {
     const key = normalizeEntityKey(hName);
@@ -196,10 +198,27 @@ async function saveDraftToSupabase(d: ParsedShootDraft, asDraft: boolean) {
     } else {
       const { data: ins } = await supabase
         .from('people')
-        .insert({ full_name: hName, role_label: 'Ведущий', is_host: true })
+        .insert({ full_name: hName, role_label: 'Автор', is_host: true, is_operator: false })
         .select()
         .single();
       if (ins?.id) hostIds.push(ins.id);
+    }
+  }
+
+  // Operators (operator_ids)
+  const operatorIds: string[] = [];
+  for (const oName of d.operators ?? []) {
+    const key = normalizeEntityKey(oName);
+    const found = dicts.people.find((p) => normalizeEntityKey(p.full_name) === key);
+    if (found) {
+      operatorIds.push(found.id);
+    } else {
+      const { data: ins } = await supabase
+        .from('people')
+        .insert({ full_name: oName, role_label: 'Оператор', is_host: false, is_operator: true })
+        .select()
+        .single();
+      if (ins?.id) operatorIds.push(ins.id);
     }
   }
 
@@ -235,6 +254,7 @@ async function saveDraftToSupabase(d: ParsedShootDraft, asDraft: boolean) {
       client_id: clientId,
       topic: d.topic || 'Без темы (из Telegram)',
       host_ids: hostIds,
+      operator_ids: operatorIds,
       crew: d.crew,
       address: d.address,
       landmark: d.landmark,

@@ -21,7 +21,11 @@ function getShootPeopleKeys(shoot: Shoot, people: PersonEntity[]): Array<{ id: s
   const result = new Map<string, string>();
   for (const hid of shoot.host_ids) {
     const p = people.find((x) => x.id === hid);
-    result.set(hid, p?.full_name ?? 'Ведущий');
+    result.set(hid, p?.full_name ?? 'Автор');
+  }
+  for (const oid of shoot.operator_ids ?? []) {
+    const p = people.find((x) => x.id === oid);
+    result.set(oid, p?.full_name ?? 'Оператор');
   }
   for (const c of shoot.crew) {
     if (c.person_id) {
@@ -119,6 +123,7 @@ export function detectAllConflicts(
 export function findDraftConflicts(
   draft: ParsedShootDraft,
   hostsOverride: string[],
+  operatorsOverride: string[],
   existingShoots: Shoot[],
   people: PersonEntity[],
   thresholdMinutes = 45
@@ -128,7 +133,7 @@ export function findDraftConflicts(
   if (!intDraft) return [];
 
   const draftPeopleKeys = new Map<string, string>();
-  for (const name of hostsOverride) {
+  for (const name of [...hostsOverride, ...operatorsOverride]) {
     const clean = name.trim();
     if (!clean) continue;
     const key = normalizeEntityKey(clean);

@@ -47,6 +47,7 @@ export function EntityDrawer({
     shoots = data.shoots.filter(
       (s) =>
         s.host_ids.includes(person.id) ||
+        (s.operator_ids ?? []).includes(person.id) ||
         s.crew.some((c) => c.person_id === person.id || c.name === person.full_name)
     );
     const upcomingCount = shoots.filter((s) => s.date && s.date >= todayStr && s.status !== 'cancelled').length;

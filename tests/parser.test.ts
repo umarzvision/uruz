@@ -265,16 +265,17 @@ describe('parseShootSummary — умный парсер саммари', () => {
     expect(r2.client).toBe('ЗетМобайл');
   });
 
-  it('21. Распознаёт нескольких ведущих и съёмочную группу (Оператор, Звук)', () => {
-    const input = `Ведущие: Субхон Джалилов, Мадина Саидова
+  it('21. Распознаёт нескольких авторов, оператора и съёмочную группу (Звук)', () => {
+    const input = `Авторы: Субхон Джалилов, Мадина Саидова
 Оператор: Фарход Каримов
 Звук: Бахтиёр`;
 
     const res = parseShootSummary(input, { referenceNow: REF_NOW, dictionaries: DICTS });
     expect(res.hosts).toEqual(['Субхон Джалилов', 'Мадина Саидова']);
     expect(res.hostIds).toEqual([SEED.people[0].id, SEED.people[2].id]);
+    expect(res.operators).toEqual(['Фарход Каримов']);
+    expect(res.operatorIds).toEqual([SEED.people[1].id]);
     expect(res.crew).toEqual([
-      { name: 'Фарход Каримов', role: 'Оператор' },
       { name: 'Бахтиёр', role: 'Звук' },
     ]);
   });

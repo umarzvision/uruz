@@ -29,6 +29,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
   const [rawText, setRawText] = useState('');
   const [draft, setDraft] = useState<ParsedShootDraft | null>(null);
   const [hostsText, setHostsText] = useState('');
+  const [operatorsText, setOperatorsText] = useState('');
   const [status, setStatus] = useState<ShootStatus>('confirmed');
   const [priority, setPriority] = useState<ShootPriority>('normal');
   const [importance, setImportance] = useState<ShootImportance>('normal');
@@ -52,6 +53,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       });
       setDraft(parsed);
       setHostsText(parsed.hosts.join(', '));
+      setOperatorsText((parsed.operators ?? []).join(', '));
       setMergeClientId(null);
       setStatus(needsLlmFallback(parsed) ? 'draft' : 'confirmed');
       setPriority('normal');
@@ -66,6 +68,8 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
         topic: '',
         hosts: [],
         hostIds: [],
+        operators: [],
+        operatorIds: [],
         crew: [],
         address: '',
         landmark: '',
@@ -83,6 +87,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       };
       setDraft(fallback);
       setHostsText('');
+      setOperatorsText('');
       setStatus('draft');
       setStep('review');
     }
@@ -104,6 +109,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       );
       setDraft(res.draft);
       setHostsText(res.draft.hosts.join(', '));
+      setOperatorsText((res.draft.operators ?? []).join(', '));
       setMergeClientId(null);
       setStatus(needsLlmFallback(res.draft) ? 'draft' : 'confirmed');
       if (res.error) setLlmError(res.error);
@@ -150,6 +156,8 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       topic: '',
       hosts: [],
       hostIds: [],
+      operators: [],
+      operatorIds: [],
       crew: [],
       address: '',
       landmark: '',
@@ -167,6 +175,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
     };
     setDraft(empty);
     setHostsText('');
+    setOperatorsText('');
     setStatus('confirmed');
     setPriority('normal');
     setImportance('normal');
@@ -181,6 +190,10 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       const updatedDraft: ParsedShootDraft = {
         ...draft,
         hosts: hostsText
+          .split(/[,;/]+/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        operators: operatorsText
           .split(/[,;/]+/)
           .map((s) => s.trim())
           .filter(Boolean),
@@ -206,8 +219,12 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
       .split(/[,;/]+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    return findDraftConflicts(draft, hostsArr, data.shoots, data.people, conflictThresholdMinutes);
-  }, [draft, hostsText, data.shoots, data.people, conflictThresholdMinutes]);
+    const opsArr = operatorsText
+      .split(/[,;/]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return findDraftConflicts(draft, hostsArr, opsArr, data.shoots, data.people, conflictThresholdMinutes);
+  }, [draft, hostsText, operatorsText, data.shoots, data.people, conflictThresholdMinutes]);
 
   const isDubious = (field: string) => Boolean(draft?.dubiousFields.includes(field));
 
@@ -233,7 +250,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
               class="btn btn-sm btn-ghost"
               onClick={() =>
                 setRawText(
-                  'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nВедущий: Субхон Джалилов\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
+                  'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nОператор: Фарход Каримов\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
                 )
               }
             >
@@ -252,7 +269,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             rows={9}
             value={rawText}
             onInput={(e) => setRawText((e.target as HTMLTextAreaElement).value)}
-            placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nВедущий: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
+            placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nАвтор: ...\nОператор: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
             autoFocus
           />
 
@@ -393,16 +410,30 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             />
           </div>
 
-          <div class="field-box">
-            <label for="rev-hosts">Ведущий / ведущие</label>
-            <input
-              id="rev-hosts"
-              type="text"
-              list="anjom-people-list"
-              value={hostsText}
-              onInput={(e) => setHostsText((e.target as HTMLInputElement).value)}
-              placeholder="Имя Фамилия (можно через запятую)"
-            />
+          <div class="form-grid-2">
+            <div class="field-box">
+              <label for="rev-hosts">Автор / авторы</label>
+              <input
+                id="rev-hosts"
+                type="text"
+                list="anjom-people-list"
+                value={hostsText}
+                onInput={(e) => setHostsText((e.target as HTMLInputElement).value)}
+                placeholder="Имя Фамилия (через запятую)"
+              />
+            </div>
+
+            <div class="field-box">
+              <label for="rev-operators">Оператор / операторы</label>
+              <input
+                id="rev-operators"
+                type="text"
+                list="anjom-people-list"
+                value={operatorsText}
+                onInput={(e) => setOperatorsText((e.target as HTMLInputElement).value)}
+                placeholder="Имя Фамилия (через запятую)"
+              />
+            </div>
             <datalist id="anjom-people-list">
               {data.people.map((p) => (
                 <option key={p.id} value={p.full_name} />

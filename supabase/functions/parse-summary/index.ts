@@ -23,7 +23,8 @@ const SYSTEM_PROMPT = `Ты парсер текстовых саммари ви�
   "format": string,
   "client": string,
   "topic": string,
-  "hosts": string[],
+  "hosts": string[],            // авторы / ведущие
+  "operators": string[],        // операторы
   "crew": [{"name": string, "role": string}],
   "address": string,
   "landmark": string,

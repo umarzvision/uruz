@@ -5,6 +5,7 @@ import type {
   ClientEntity,
   ContactEntity,
   FormatEntity,
+  InterfaceViewMode,
   MapProvider,
   ParsedShootDraft,
   PersonEntity,
@@ -98,7 +99,11 @@ interface AppContextValue {
   resetDemoData: () => void;
   canEditShoots: boolean;
   canManageTeam: boolean;
+  activeViewMode: InterfaceViewMode;
+  viewOverride: InterfaceViewMode | null;
+  setViewOverride: (mode: InterfaceViewMode | null) => void;
   updateMemberRole: (profileId: string, role: Profile['role']) => Promise<void>;
+  updateMemberProfile: (profileId: string, patch: { role?: Profile['role']; person_id?: string | null }) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -165,6 +170,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
   const [conflictThresholdMinutes, setConflictThresholdState] = useState<number>(() => loadLocalThreshold());
   const [pushPrefs, setPushPrefsState] = useState<PushPreferences>(() => loadPushPreferences());
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => loadLocalSavedViews());
+  const [viewOverride, setViewOverride] = useState<InterfaceViewMode | null>(null);
 
   const supabase = useMemo(() => getSupabaseClient(), []);
   const isDemoMode = !isSupabaseConfigured();
@@ -516,12 +522,36 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           const newPerson: PersonEntity = {
             id: makeUuid(),
             full_name: clean,
-            role_label: 'Ведущий',
+            role_label: 'Автор',
             phone: '',
             is_host: true,
+            is_operator: false,
           };
           nextPeople = [...nextPeople, newPerson];
           resolvedHostIds.push(newPerson.id);
+          syncBatch.push({ id: makeUuid(), op: 'upsert_person', payload: newPerson, createdAt: nowIso });
+        }
+      }
+
+      const resolvedOperatorIds: string[] = [];
+      for (const oName of draft.operators ?? []) {
+        const clean = oName.trim();
+        if (!clean) continue;
+        const key = normalizeEntityKey(clean);
+        const existingPerson = nextPeople.find((p) => normalizeEntityKey(p.full_name) === key);
+        if (existingPerson) {
+          if (!resolvedOperatorIds.includes(existingPerson.id)) resolvedOperatorIds.push(existingPerson.id);
+        } else {
+          const newPerson: PersonEntity = {
+            id: makeUuid(),
+            full_name: clean,
+            role_label: 'Оператор',
+            phone: '',
+            is_host: false,
+            is_operator: true,
+          };
+          nextPeople = [...nextPeople, newPerson];
+          resolvedOperatorIds.push(newPerson.id);
           syncBatch.push({ id: makeUuid(), op: 'upsert_person', payload: newPerson, createdAt: nowIso });
         }
       }
@@ -559,6 +589,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         client_id: clientId,
         topic: draft.topic.trim() || 'Без темы (черновик)',
         host_ids: resolvedHostIds,
+        operator_ids: resolvedOperatorIds,
         crew: draft.crew,
         address: draft.address.trim(),
         landmark: draft.landmark.trim(),
@@ -849,9 +880,10 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       const item: PersonEntity = {
         id: person.id || makeUuid(),
         full_name: person.full_name.trim(),
-        role_label: person.role_label?.trim() || 'Ведущий',
+        role_label: person.role_label?.trim() || 'Автор',
         phone: normalizeTjPhone(person.phone ?? ''),
         is_host: person.is_host ?? true,
+        is_operator: person.is_operator ?? false,
       };
       setData((prev) => {
         const exists = prev.people.some((p) => p.id === item.id);
@@ -878,12 +910,16 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       setData((prev) => {
         const nextShoots = prev.shoots.map((s) => {
           const hasHost = s.host_ids.includes(sourceId);
+          const hasOperator = (s.operator_ids ?? []).includes(sourceId);
           const hasCrew = s.crew.some((c) => c.person_id === sourceId);
-          if (!hasHost && !hasCrew) return s;
+          if (!hasHost && !hasOperator && !hasCrew) return s;
 
           const host_ids = hasHost
             ? Array.from(new Set(s.host_ids.map((id) => (id === sourceId ? targetId : id))))
             : s.host_ids;
+          const operator_ids = hasOperator
+            ? Array.from(new Set((s.operator_ids ?? []).map((id) => (id === sourceId ? targetId : id))))
+            : (s.operator_ids ?? []);
           const crew = hasCrew
             ? s.crew.map((c) =>
                 c.person_id === sourceId
@@ -891,7 +927,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
                   : c
               )
             : s.crew;
-          const updated = { ...s, host_ids, crew, updated_at: nowIso };
+          const updated = { ...s, host_ids, operator_ids, crew, updated_at: nowIso };
           syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: updated, createdAt: nowIso });
           return updated;
         });
@@ -1038,22 +1074,42 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     setSession(null);
   }, [supabase]);
 
-  const updateMemberRole = useCallback(
-    async (profileId: string, role: Profile['role']) => {
+  const updateMemberProfile = useCallback(
+    async (profileId: string, patch: { role?: Profile['role']; person_id?: string | null }) => {
       setData((prev) => ({
         ...prev,
-        profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, role } : p)),
+        profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, ...patch } : p)),
       }));
       if (supabase && session) {
-        await supabase.from('profiles').update({ role }).eq('id', profileId);
+        await supabase.from('profiles').update(patch).eq('id', profileId);
       }
     },
     [supabase, session]
   );
 
+  const updateMemberRole = useCallback(
+    async (profileId: string, role: Profile['role']) => {
+      await updateMemberProfile(profileId, { role });
+    },
+    [updateMemberProfile]
+  );
+
   const canEditShoots =
-    isDemoMode || currentProfile?.role === 'admin' || currentProfile?.role === 'manager';
+    isDemoMode ||
+    currentProfile?.role === 'admin' ||
+    currentProfile?.role === 'manager' ||
+    currentProfile?.role === 'ad_manager';
   const canManageTeam = isDemoMode || currentProfile?.role === 'admin';
+
+  const baseRoleMode: InterfaceViewMode =
+    isDemoMode || currentProfile?.role === 'admin' || currentProfile?.role === 'manager'
+      ? 'admin'
+      : currentProfile?.role === 'ad_manager'
+      ? 'ad_manager'
+      : 'operator';
+
+  const activeViewMode: InterfaceViewMode =
+    canManageTeam && viewOverride ? viewOverride : baseRoleMode;
 
   const sortedData = useMemo<CachedWorkspaceData>(() => {
     const shoots = [...data.shoots]
@@ -1130,7 +1186,11 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     resetDemoData,
     canEditShoots,
     canManageTeam,
+    activeViewMode,
+    viewOverride,
+    setViewOverride,
     updateMemberRole,
+    updateMemberProfile,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

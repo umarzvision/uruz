@@ -59,6 +59,7 @@ export function filterShoots(
     if (filter.personId && filter.personId !== 'all') {
       const hasPerson =
         s.host_ids.includes(filter.personId) ||
+        (s.operator_ids ?? []).includes(filter.personId) ||
         s.crew.some((c) => c.person_id === filter.personId);
       if (!hasPerson) return false;
     }
@@ -67,6 +68,7 @@ export function filterShoots(
       if (!currentProfile?.person_id) return false;
       const mine =
         s.host_ids.includes(currentProfile.person_id) ||
+        (s.operator_ids ?? []).includes(currentProfile.person_id) ||
         s.crew.some((c) => c.person_id === currentProfile.person_id);
       if (!mine) return false;
     }
@@ -93,6 +95,7 @@ export function filterShoots(
         resolved.format?.name ?? '',
         resolved.client?.name ?? '',
         ...resolved.hosts.map((h) => h.full_name),
+        ...resolved.operators.map((o) => o.full_name),
         ...s.crew.map((c) => `${c.role} ${c.name}`),
         resolved.contact?.name ?? '',
         resolved.contact?.phone ?? '',

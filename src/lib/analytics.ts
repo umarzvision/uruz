@@ -138,6 +138,7 @@ export function computeTeamWorkload(
       const mine = periodShoots.filter(
         (s) =>
           s.host_ids.includes(person.id) ||
+          (s.operator_ids ?? []).includes(person.id) ||
           s.crew.some((c) => c.person_id === person.id || c.name === person.full_name)
       );
       const busySet = new Set(mine.map((s) => s.date!).filter(Boolean));

@@ -3,6 +3,7 @@ import {
   IMPORTANCE_META,
   PRIORITY_META,
   SHOOT_STATUSES,
+  type InterfaceViewMode,
   type MapProvider,
   type Shoot,
   type ShootFilter,
@@ -66,7 +67,9 @@ export function MoreSheet({
     signOut,
     resetDemoData,
     canManageTeam,
-    updateMemberRole,
+    activeViewMode,
+    setViewOverride,
+    updateMemberProfile,
     refreshFromRemote,
     now,
   } = useApp();
@@ -248,7 +251,7 @@ export function MoreSheet({
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-person">Ведущий / сотрудник</label>
+                  <label for="flt-person">Автор / оператор</label>
                   <select
                     id="flt-person"
                     value={filter.personId ?? 'all'}
@@ -382,71 +385,103 @@ export function MoreSheet({
 
       {tab === 'settings' && (
         <div class="settings-stack">
-          <div class="settings-card">
-            <h3 class="entity-section-title">Инструменты команды</h3>
-            <div class="settings-row-actions">
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenDirectories();
-                }}
-              >
-                📚 Справочники
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenInsights('deadlines');
-                }}
-              >
-                🎬 Монтаж
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenInsights('workload');
-                }}
-              >
-                👥 Нагрузка
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenInsights('stats');
-                }}
-              >
-                📊 Статистика
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenInsights('backup');
-                }}
-              >
-                💾 Экспорт / Импорт
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenInsights('trash');
-                }}
-              >
-                🗑 Корзина
-              </button>
+          {canManageTeam && (
+            <div class="settings-card">
+              <h3 class="entity-section-title">Режим интерфейса (предпросмотр)</h3>
+              <p class="meta-muted" style={{ marginBottom: '8px' }}>
+                Проверьте, как приложение выглядит для каждой роли:
+              </p>
+              <div class="segmented">
+                {(
+                  [
+                    { id: 'admin', label: 'Админ' },
+                    { id: 'operator', label: 'Оператор / Автор' },
+                    { id: 'ad_manager', label: 'Рекл. менеджер' },
+                  ] as Array<{ id: InterfaceViewMode; label: string }>
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    class={`seg-btn ${activeViewMode === m.id ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setViewOverride(m.id === 'admin' ? null : m.id);
+                      onClose();
+                    }}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {activeViewMode === 'admin' && (
+            <div class="settings-card">
+              <h3 class="entity-section-title">Инструменты команды</h3>
+              <div class="settings-row-actions">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenDirectories();
+                  }}
+                >
+                  📚 Справочники
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenInsights('deadlines');
+                  }}
+                >
+                  🎬 Монтаж
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenInsights('workload');
+                  }}
+                >
+                  👥 Нагрузка
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenInsights('stats');
+                  }}
+                >
+                  📊 Статистика
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenInsights('backup');
+                  }}
+                >
+                  💾 Экспорт / Импорт
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    onOpenInsights('trash');
+                  }}
+                >
+                  🗑 Корзина
+                </button>
+              </div>
+            </div>
+          )}
 
           <div class="settings-card">
             <h3 class="entity-section-title">Напоминания (Push / браузер)</h3>
@@ -585,25 +620,47 @@ export function MoreSheet({
               </div>
             )}
 
-            {canManageTeam && data.profiles.length > 0 && !isDemoMode && (
+            {canManageTeam && data.profiles.length > 0 && (
               <div class="team-roles-list">
                 {data.profiles.map((prof) => (
-                  <div key={prof.id} class="team-role-row">
-                    <div>
+                  <div key={prof.id} class="team-role-row team-role-row--col">
+                    <div class="team-role-info">
                       <strong>{prof.full_name || prof.email}</strong>
-                      <div class="meta-muted">{prof.email}</div>
+                      <span class="meta-muted"> · {prof.email}</span>
                     </div>
-                    <select
-                      aria-label={`Роль для ${prof.email}`}
-                      value={prof.role}
-                      onChange={(e) =>
-                        updateMemberRole(prof.id, (e.target as HTMLSelectElement).value as UserRole)
-                      }
-                    >
-                      <option value="admin">Админ</option>
-                      <option value="manager">Менеджер</option>
-                      <option value="member">Участник</option>
-                    </select>
+                    <div class="team-role-controls">
+                      <select
+                        aria-label={`Роль для ${prof.email}`}
+                        value={prof.role}
+                        onChange={(e) =>
+                          updateMemberProfile(prof.id, {
+                            role: (e.target as HTMLSelectElement).value as UserRole,
+                          })
+                        }
+                      >
+                        <option value="admin">Админ</option>
+                        <option value="ad_manager">Рекламный менеджер</option>
+                        <option value="member">Оператор / Автор</option>
+                        {prof.role === 'manager' && <option value="manager">Координатор</option>}
+                      </select>
+
+                      <select
+                        aria-label={`Сотрудник для ${prof.email}`}
+                        value={prof.person_id ?? ''}
+                        onChange={(e) =>
+                          updateMemberProfile(prof.id, {
+                            person_id: (e.target as HTMLSelectElement).value || null,
+                          })
+                        }
+                      >
+                        <option value="">Привязать к имени…</option>
+                        {data.people.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.full_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 ))}
               </div>

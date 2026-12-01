@@ -14,7 +14,8 @@ export interface ShootResolved {
   shoot: Shoot;
   format?: FormatEntity;
   client?: ClientEntity;
-  hosts: PersonEntity[];
+  hosts: PersonEntity[]; // Авторы
+  operators: PersonEntity[]; // Операторы
   contact?: ContactEntity;
 }
 
@@ -31,7 +32,10 @@ export function resolveShootEntities(
     shoot,
     format: dicts.formats.find((f) => f.id === shoot.format_id),
     client: dicts.clients.find((c) => c.id === shoot.client_id),
-    hosts: shoot.host_ids
+    hosts: (shoot.host_ids ?? [])
+      .map((id) => dicts.people.find((p) => p.id === id))
+      .filter((p): p is PersonEntity => Boolean(p)),
+    operators: (shoot.operator_ids ?? [])
       .map((id) => dicts.people.find((p) => p.id === id))
       .filter((p): p is PersonEntity => Boolean(p)),
     contact: dicts.contacts.find((c) => c.id === shoot.contact_id),
@@ -43,12 +47,13 @@ export function getStatusMeta(statusId: Shoot['status']) {
 }
 
 export function formatShareSummary(resolved: ShootResolved): string {
-  const { shoot, format, client, hosts, contact } = resolved;
+  const { shoot, format, client, hosts, operators, contact } = resolved;
   const lines: string[] = [];
   if (format) lines.push(`🎬 Формат: ${format.name}`);
   if (client) lines.push(`🏢 Заказчик: ${client.name}`);
   if (shoot.topic) lines.push(`📌 Тема: ${shoot.topic}`);
-  if (hosts.length) lines.push(`🎙 Ведущий: ${hosts.map((h) => h.full_name).join(', ')}`);
+  if (hosts.length) lines.push(`✍️ Автор: ${hosts.map((h) => h.full_name).join(', ')}`);
+  if (operators.length) lines.push(`🎥 Оператор: ${operators.map((o) => o.full_name).join(', ')}`);
   if (shoot.address) {
     lines.push(`📍 Адрес: ${shoot.address}${shoot.landmark ? ` (ориентир ${shoot.landmark})` : ''}`);
   }
@@ -82,7 +87,7 @@ function escapeIcsText(val: string): string {
 }
 
 function buildIcsEventLines(resolved: ShootResolved): string[] {
-  const { shoot, format, client, hosts, contact } = resolved;
+  const { shoot, format, client, hosts, operators, contact } = resolved;
   const dateStr = shoot.date || addDaysToDateStr('2026-12-01', 0);
   const startMs = dushanbeToEpochMs(dateStr, shoot.time_start || '09:00');
   const endMs = shoot.time_end
@@ -94,7 +99,8 @@ function buildIcsEventLines(resolved: ShootResolved): string[] {
     .filter(Boolean)
     .join(' ');
   const desc = [
-    hosts.length ? `Ведущий: ${hosts.map((h) => h.full_name).join(', ')}` : '',
+    hosts.length ? `Автор: ${hosts.map((h) => h.full_name).join(', ')}` : '',
+    operators.length ? `Оператор: ${operators.map((o) => o.full_name).join(', ')}` : '',
     contact ? `Контакт: ${contact.name} ${contact.phone}` : '',
     shoot.notes,
   ]

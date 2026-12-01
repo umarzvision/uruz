@@ -10,6 +10,7 @@ interface LlmParsedPayload {
   client?: string;
   topic?: string;
   hosts?: string[];
+  operators?: string[];
   crew?: Array<{ name: string; role: string }>;
   address?: string;
   landmark?: string;
@@ -89,6 +90,17 @@ export async function parseWithClaudeFallback(
       )
       .filter((id): id is string => Boolean(id));
 
+    const operators = Array.isArray(parsed.operators) && parsed.operators.length > 0
+      ? parsed.operators.map((o) => o.trim()).filter(Boolean)
+      : baseDraft.operators;
+    const operatorIds = operators
+      .map((name) =>
+        (dictionaries.people ?? []).find(
+          (p) => normalizeEntityKey(p.full_name) === normalizeEntityKey(name)
+        )?.id
+      )
+      .filter((id): id is string => Boolean(id));
+
     const contactPhone = normalizeTjPhone(parsed.contact_phone || baseDraft.contactPhone || '');
     const matchedContact = contactPhone
       ? (dictionaries.contacts ?? []).find((c) => normalizeTjPhone(c.phone) === contactPhone)
@@ -103,6 +115,8 @@ export async function parseWithClaudeFallback(
       topic: (parsed.topic || baseDraft.topic || '').trim(),
       hosts,
       hostIds,
+      operators,
+      operatorIds,
       crew:
         Array.isArray(parsed.crew) && parsed.crew.length > 0
           ? parsed.crew

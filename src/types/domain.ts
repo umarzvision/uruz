@@ -1,4 +1,5 @@
-export type UserRole = 'admin' | 'manager' | 'member';
+export type UserRole = 'admin' | 'ad_manager' | 'manager' | 'member';
+export type InterfaceViewMode = 'admin' | 'operator' | 'ad_manager';
 
 export type ShootStatus =
   | 'draft'
@@ -70,7 +71,8 @@ export interface PersonEntity {
   full_name: string;
   role_label: string;
   phone: string;
-  is_host: boolean;
+  is_host: boolean; // Автор
+  is_operator?: boolean; // Оператор
 }
 
 export interface ContactEntity {
@@ -113,7 +115,8 @@ export interface Shoot {
   format_id: string | null;
   client_id: string | null;
   topic: string;
-  host_ids: string[];
+  host_ids: string[]; // Авторы
+  operator_ids: string[]; // Операторы
   crew: CrewMember[];
   address: string;
   landmark: string;
@@ -144,8 +147,10 @@ export interface ParsedShootDraft {
   clientId: string | null;
   clientMatchSuggestion?: { id: string; name: string } | null;
   topic: string;
-  hosts: string[];
+  hosts: string[]; // Авторы
   hostIds: string[];
+  operators: string[]; // Операторы
+  operatorIds: string[];
   crew: CrewMember[];
   address: string;
   landmark: string;

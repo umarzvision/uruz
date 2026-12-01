@@ -161,8 +161,21 @@ export function HomeView({
 
           {resolved.hosts.length > 0 && (
             <div class="hero-meta-row">
-              <span class="meta-icon" aria-hidden="true">🎙</span>
-              <span>{resolved.hosts.map((h) => h.full_name).join(', ')}</span>
+              <span class="meta-icon" aria-hidden="true">✍️</span>
+              <span>
+                <span class="meta-muted">Автор: </span>
+                {resolved.hosts.map((h) => h.full_name).join(', ')}
+              </span>
+            </div>
+          )}
+
+          {resolved.operators.length > 0 && (
+            <div class="hero-meta-row">
+              <span class="meta-icon" aria-hidden="true">🎥</span>
+              <span>
+                <span class="meta-muted">Оператор: </span>
+                {resolved.operators.map((o) => o.full_name).join(', ')}
+              </span>
             </div>
           )}
         </div>

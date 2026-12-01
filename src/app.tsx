@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Shoot, ShootFilter } from './types/domain';
 import { AppProvider, useApp } from './lib/store';
 import { getDushanbeParts } from './lib/time';
+import { AdManagerView } from './components/AdManagerView';
 import { AuthScreen } from './components/AuthModal';
 import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
@@ -10,6 +11,7 @@ import { EntityDrawer, type EntityTarget } from './components/EntityDrawer';
 import { HomeView } from './components/HomeView';
 import { InsightsModal, type InsightsTab } from './components/InsightsModal';
 import { MoreSheet } from './components/MoreSheet';
+import { OperatorView } from './components/OperatorView';
 import { ParseModal } from './components/ParseModal';
 import { ShootDetailsPanel } from './components/ShootDetailsModal';
 
@@ -22,6 +24,9 @@ function AppShell() {
     pendingSyncCount,
     isSyncing,
     canEditShoots,
+    activeViewMode,
+    viewOverride,
+    setViewOverride,
     now,
   } = useApp();
 
@@ -48,8 +53,9 @@ function AppShell() {
   const [entityTarget, setEntityTarget] = useState<EntityTarget>(null);
   const touchStartY = useRef<number | null>(null);
 
-  // Global Ctrl/Cmd+K shortcut for Command Palette
+  // Global Ctrl/Cmd+K shortcut (Admin mode)
   useEffect(() => {
+    if (activeViewMode !== 'admin') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -58,7 +64,7 @@ function AppShell() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [activeViewMode]);
 
   // Handle Web Share Target (?share=1&text=...)
   useEffect(() => {
@@ -70,11 +76,13 @@ function AppShell() {
     if (params.has('share') || text) {
       if (text) {
         setSharedText(text);
-        setParseOpen(true);
+        if (activeViewMode === 'admin') {
+          setParseOpen(true);
+        }
       }
       window.history.replaceState({}, '', window.location.pathname);
     }
-  }, []);
+  }, [activeViewMode]);
 
   if (authLoading) {
     return (
@@ -104,7 +112,7 @@ function AppShell() {
     <div
       class="app-shell"
       onTouchStart={(e) => {
-        if (window.scrollY <= 4) {
+        if (activeViewMode === 'admin' && window.scrollY <= 4) {
           touchStartY.current = e.touches[0]?.clientY ?? null;
         } else {
           touchStartY.current = null;
@@ -120,6 +128,22 @@ function AppShell() {
         }
       }}
     >
+      {viewOverride && (
+        <div class="preview-mode-bar">
+          <span>
+            Режим предпросмотра:{' '}
+            <strong>{viewOverride === 'operator' ? 'Оператор / Автор' : 'Рекламный менеджер'}</strong>
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary"
+            onClick={() => setViewOverride(null)}
+          >
+            Вернуться в Админ
+          </button>
+        </div>
+      )}
+
       <header class="top-bar">
         <div class="top-bar-left">
           <button
@@ -133,6 +157,13 @@ function AppShell() {
             <span class="brand-badge brand-badge--sm">A</span>
             <span class="brand-name">Anjom</span>
           </button>
+
+          {activeViewMode === 'operator' && (
+            <span class="status-banner">Оператор / Автор</span>
+          )}
+          {activeViewMode === 'ad_manager' && (
+            <span class="status-banner">Рекламный менеджер</span>
+          )}
 
           {!isOnline && (
             <span class="status-banner is-offline" title="Работает локальный кэш">
@@ -150,37 +181,41 @@ function AppShell() {
         </div>
 
         <div class="top-bar-actions">
-          <button
-            type="button"
-            class="icon-btn"
-            onClick={() => setCmdOpen(true)}
-            aria-label="Поиск и команды (Ctrl/Cmd+K)"
-            title="Поиск (⌘K)"
-          >
-            🔍
-          </button>
+          {activeViewMode === 'admin' && (
+            <button
+              type="button"
+              class="icon-btn"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Поиск и команды (Ctrl/Cmd+K)"
+              title="Поиск (⌘K)"
+            >
+              🔍
+            </button>
+          )}
 
-          <button
-            type="button"
-            class={`icon-btn mobile-only ${mobileTab === 'calendar' ? 'is-active' : ''}`}
-            onClick={() => setMobileTab((t) => (t === 'home' ? 'calendar' : 'home'))}
-            aria-label={mobileTab === 'calendar' ? 'На главный экран' : 'Открыть календарь'}
-            title="Календарь"
-          >
-            {mobileTab === 'calendar' ? '⌂' : '📅'}
-          </button>
+          {activeViewMode !== 'ad_manager' && (
+            <button
+              type="button"
+              class={`icon-btn mobile-only ${mobileTab === 'calendar' ? 'is-active' : ''}`}
+              onClick={() => setMobileTab((t) => (t === 'home' ? 'calendar' : 'home'))}
+              aria-label={mobileTab === 'calendar' ? 'На главный экран' : 'Открыть календарь'}
+              title="Календарь"
+            >
+              {mobileTab === 'calendar' ? '⌂' : '📅'}
+            </button>
+          )}
 
           <button
             type="button"
             class="icon-btn"
             onClick={() => setMoreState({ open: true, tab: 'settings' })}
-            aria-label="Ещё и настройки"
-            title="Ещё"
+            aria-label="Настройки"
+            title="Настройки"
           >
             •••
           </button>
 
-          {canEditShoots && (
+          {activeViewMode === 'admin' && canEditShoots && (
             <button
               type="button"
               class="fab-inline"
@@ -197,118 +232,138 @@ function AppShell() {
         </div>
       </header>
 
-      <main class="main-layout">
-        <div class={`pane-left ${mobileTab === 'calendar' ? 'mobile-hidden' : ''}`}>
-          <HomeView
+      {/* INTERFACE 3: AD MANAGER (Ultra-minimalist summary intake only) */}
+      {activeViewMode === 'ad_manager' && (
+        <main>
+          <AdManagerView />
+        </main>
+      )}
+
+      {/* INTERFACE 1 & 2: ADMIN OR OPERATOR / AUTHOR */}
+      {activeViewMode !== 'ad_manager' && (
+        <main class="main-layout">
+          <div class={`pane-left ${mobileTab === 'calendar' ? 'mobile-hidden' : ''}`}>
+            {activeViewMode === 'operator' ? (
+              <OperatorView onOpenShoot={handleOpenShoot} />
+            ) : (
+              <HomeView
+                onOpenShoot={handleOpenShoot}
+                onOpenUpcoming={() => setMoreState({ open: true, tab: 'upcoming', filter: {} })}
+                onOpenCalendar={() => setMobileTab('calendar')}
+                onOpenCreate={() => {
+                  setSharedText('');
+                  setParseOpen(true);
+                }}
+              />
+            )}
+          </div>
+
+          <div class={`pane-right ${mobileTab === 'home' ? 'mobile-hidden' : ''}`}>
+            {desktopRightMode === 'details' && activeShoot ? (
+              <div class="desktop-details-shell">
+                <div class="desktop-details-nav">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    onClick={() => setDesktopRightMode('calendar')}
+                  >
+                    ← Календарь
+                  </button>
+                </div>
+                <ShootDetailsPanel
+                  shoot={activeShoot}
+                  embedded
+                  onClose={() => setDesktopRightMode('calendar')}
+                  onOpenEntity={setEntityTarget}
+                  onJumpToDate={handleJumpToDate}
+                  onSelectShoot={handleOpenShoot}
+                />
+              </div>
+            ) : (
+              <CalendarView
+                key={selectedDate || 'cal'}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                onOpenShoot={handleOpenShoot}
+                embedded={typeof window !== 'undefined' && window.innerWidth >= 900}
+              />
+            )}
+          </div>
+        </main>
+      )}
+
+      {activeViewMode !== 'ad_manager' && (
+        <div class="mobile-only-dialog">
+          {typeof window !== 'undefined' && window.innerWidth < 900 && (
+            <ShootDetailsPanel
+              shoot={activeShoot}
+              onClose={() => setActiveShoot(null)}
+              onOpenEntity={setEntityTarget}
+              onJumpToDate={handleJumpToDate}
+              onSelectShoot={handleOpenShoot}
+            />
+          )}
+        </div>
+      )}
+
+      {activeViewMode === 'admin' && (
+        <>
+          <ParseModal
+            open={parseOpen}
+            initialText={sharedText}
+            onClose={() => {
+              setParseOpen(false);
+              setSharedText('');
+            }}
+            onSaved={(shoot) => {
+              handleOpenShoot(shoot);
+            }}
+          />
+
+          <CommandPalette
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
             onOpenShoot={handleOpenShoot}
-            onOpenUpcoming={() => setMoreState({ open: true, tab: 'upcoming', filter: {} })}
-            onOpenCalendar={() => setMobileTab('calendar')}
+            onOpenEntity={setEntityTarget}
             onOpenCreate={() => {
               setSharedText('');
               setParseOpen(true);
             }}
+            onOpenFilterView={(filter) =>
+              setMoreState({ open: true, tab: 'upcoming', filter })
+            }
+            onOpenDirectories={() => setDirsOpen(true)}
+            onOpenSettings={() => setMoreState({ open: true, tab: 'settings' })}
+            onOpenInsights={(tab) => setInsightsState({ open: true, tab })}
           />
-        </div>
 
-        <div class={`pane-right ${mobileTab === 'home' ? 'mobile-hidden' : ''}`}>
-          {desktopRightMode === 'details' && activeShoot ? (
-            <div class="desktop-details-shell">
-              <div class="desktop-details-nav">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost"
-                  onClick={() => setDesktopRightMode('calendar')}
-                >
-                  ← Календарь
-                </button>
-              </div>
-              <ShootDetailsPanel
-                shoot={activeShoot}
-                embedded
-                onClose={() => setDesktopRightMode('calendar')}
-                onOpenEntity={setEntityTarget}
-                onJumpToDate={handleJumpToDate}
-                onSelectShoot={handleOpenShoot}
-              />
-            </div>
-          ) : (
-            <CalendarView
-              key={selectedDate || 'cal'}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              onOpenShoot={handleOpenShoot}
-              embedded={typeof window !== 'undefined' && window.innerWidth >= 900}
-            />
-          )}
-        </div>
-      </main>
-
-      <div class="mobile-only-dialog">
-        {typeof window !== 'undefined' && window.innerWidth < 900 && (
-          <ShootDetailsPanel
-            shoot={activeShoot}
-            onClose={() => setActiveShoot(null)}
+          <DirectoriesModal
+            open={dirsOpen}
+            onClose={() => setDirsOpen(false)}
             onOpenEntity={setEntityTarget}
-            onJumpToDate={handleJumpToDate}
-            onSelectShoot={handleOpenShoot}
           />
-        )}
-      </div>
 
-      <ParseModal
-        open={parseOpen}
-        initialText={sharedText}
-        onClose={() => {
-          setParseOpen(false);
-          setSharedText('');
-        }}
-        onSaved={(shoot) => {
-          handleOpenShoot(shoot);
-        }}
-      />
+          <InsightsModal
+            key={insightsState.open ? insightsState.tab : 'insights-closed'}
+            open={insightsState.open}
+            initialTab={insightsState.tab}
+            onClose={() => setInsightsState((prev) => ({ ...prev, open: false }))}
+            onOpenShoot={handleOpenShoot}
+          />
+        </>
+      )}
 
       <EntityDrawer
         target={entityTarget}
         onClose={() => setEntityTarget(null)}
         onOpenShoot={handleOpenShoot}
-        onOpenDirectories={() => setDirsOpen(true)}
-      />
-
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        onOpenShoot={handleOpenShoot}
-        onOpenEntity={setEntityTarget}
-        onOpenCreate={() => {
-          setSharedText('');
-          setParseOpen(true);
-        }}
-        onOpenFilterView={(filter) =>
-          setMoreState({ open: true, tab: 'upcoming', filter })
-        }
-        onOpenDirectories={() => setDirsOpen(true)}
-        onOpenSettings={() => setMoreState({ open: true, tab: 'settings' })}
-        onOpenInsights={(tab) => setInsightsState({ open: true, tab })}
-      />
-
-      <DirectoriesModal
-        open={dirsOpen}
-        onClose={() => setDirsOpen(false)}
-        onOpenEntity={setEntityTarget}
-      />
-
-      <InsightsModal
-        key={insightsState.open ? insightsState.tab : 'insights-closed'}
-        open={insightsState.open}
-        initialTab={insightsState.tab}
-        onClose={() => setInsightsState((prev) => ({ ...prev, open: false }))}
-        onOpenShoot={handleOpenShoot}
+        onOpenDirectories={activeViewMode === 'admin' ? () => setDirsOpen(true) : undefined}
       />
 
       <MoreSheet
         key={moreState.open ? `${moreState.tab}-${JSON.stringify(moreState.filter ?? {})}` : 'closed'}
         open={moreState.open}
-        initialTab={moreState.tab}
+        initialTab={activeViewMode === 'admin' ? moreState.tab : 'settings'}
         initialFilter={moreState.filter}
         onClose={() => setMoreState((prev) => ({ ...prev, open: false }))}
         onOpenShoot={handleOpenShoot}

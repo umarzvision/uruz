@@ -122,28 +122,59 @@ Deno.serve(async (req) => {
     let provider = 'claude';
 
     if (anthropicKey) {
-      // Для извлечения полей хватает быстрой и дешёвой модели; переопределяется секретом ANTHROPIC_MODEL
-      const model = Deno.env.get('ANTHROPIC_MODEL') || 'claude-haiku-5-5';
-      const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'x-api-key': anthropicKey,
-          'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: 1200,
-          temperature: 0,
-          system: SYSTEM_PROMPT,
-          messages: [{ role: 'user', content: userPrompt }],
-        }),
-      });
+      // Для извлечения полей хватает быстрой и дешёвой модели. Если модель из секрета ANTHROPIC_MODEL
+      // снята с поддержки (404), пробуем следующие из списка — разбор не ломается при обновлении моделей.
+      const models = [
+        Deno.env.get('ANTHROPIC_MODEL'),
+        'claude-haiku-5-5',
+        'claude-sonnet-5-5',
+        'claude-haiku-4-5',
+      ].filter((m, i, arr): m is string => Boolean(m) && arr.indexOf(m) === i);
 
-      if (!claudeRes.ok) {
-        const errBody = await claudeRes.text();
-        console.error('Claude API error', claudeRes.status, errBody);
-        throw new Error(`Claude API недоступен (код ${claudeRes.status})`);
+      let claudeRes: Response | null = null;
+      let lastStatus = 0;
+      let lastBody = '';
+      for (const model of models) {
+        claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'x-api-key': anthropicKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1200,
+            temperature: 0,
+            system: SYSTEM_PROMPT,
+            messages: [{ role: 'user', content: userPrompt }],
+          }),
+        });
+        if (claudeRes.ok) break;
+        lastStatus = claudeRes.status;
+        lastBody = await claudeRes.text();
+        console.error('Claude API error', model, lastStatus, lastBody);
+        // Пробуем следующую модель только если эта не найдена
+        if (!(lastStatus === 404 || /not_found|model/i.test(lastBody) && lastStatus === 400)) break;
+        claudeRes = null;
+      }
+
+      if (!claudeRes || !claudeRes.ok) {
+        const reason =
+          lastStatus === 401
+            ? 'неверный ANTHROPIC_API_KEY'
+            : lastStatus === 403
+            ? 'у ключа нет доступа к модели'
+            : lastStatus === 429
+            ? 'превышен лимит запросов, попробуйте через минуту'
+            : /credit|balance|billing/i.test(lastBody)
+            ? 'на балансе Claude API закончились средства'
+            : lastStatus === 404
+            ? 'модель недоступна'
+            : lastStatus >= 500
+            ? 'сервис Anthropic временно недоступен'
+            : `код ${lastStatus}`;
+        throw new Error(`Claude API: ${reason}`);
       }
 
       const claudeJson = await claudeRes.json();

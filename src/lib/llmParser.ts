@@ -59,7 +59,21 @@ export async function parseWithClaudeFallback(
     });
 
     if (error) {
-      return { draft: baseDraft, error: error.message || 'Ошибка вызова Claude API' };
+      // У FunctionsHttpError тело ответа лежит в error.context — достаём понятный текст ошибки
+      let message = '';
+      const ctx = (error as { context?: unknown }).context;
+      if (ctx && typeof (ctx as Response).json === 'function') {
+        try {
+          const body = (await (ctx as Response).clone().json()) as { error?: string };
+          message = body?.error ?? '';
+        } catch {
+          // ответ не JSON
+        }
+      }
+      return {
+        draft: baseDraft,
+        error: `ИИ-разбор недоступен: ${message || error.message || 'ошибка сервера'}. Поля заполнены локальным разбором — проверьте их.`,
+      };
     }
 
     const parsed = (data as { parsed?: LlmParsedPayload; error?: string })?.parsed;

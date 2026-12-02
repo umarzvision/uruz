@@ -44,7 +44,9 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Админ',
   ad_manager: 'Рекламный менеджер',
   manager: 'Координатор',
-  member: 'Оператор / Автор',
+  operator: 'Оператор',
+  author: 'Автор',
+  member: 'Оператор / Автор (старая роль)',
   pending: 'Ожидает доступа',
 };
 
@@ -404,7 +406,8 @@ export function MoreSheet({
                 {(
                   [
                     { id: 'admin', label: 'Админ' },
-                    { id: 'operator', label: 'Оператор / Автор' },
+                    { id: 'operator', label: 'Оператор' },
+                    { id: 'author', label: 'Автор' },
                     { id: 'ad_manager', label: 'Рекл. менеджер' },
                   ] as Array<{ id: InterfaceViewMode; label: string }>
                 ).map((m) => (
@@ -651,7 +654,9 @@ export function MoreSheet({
                         {prof.role === 'pending' && <option value="pending">⏳ Ожидает доступа</option>}
                         <option value="admin">Админ</option>
                         <option value="ad_manager">Рекламный менеджер</option>
-                        <option value="member">Оператор / Автор</option>
+                        <option value="operator">Оператор</option>
+                        <option value="author">Автор</option>
+                        {prof.role === 'member' && <option value="member">Оператор / Автор (старая)</option>}
                         {prof.role === 'manager' && <option value="manager">Координатор</option>}
                       </select>
 

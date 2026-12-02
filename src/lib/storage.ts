@@ -312,6 +312,8 @@ export function loadCachedData(useDemoSeed = true): CachedWorkspaceData {
             operator_ids: Array.isArray(s.operator_ids) ? s.operator_ids : [],
             language: typeof s.language === 'string' ? s.language : '',
             crew: Array.isArray(s.crew) ? s.crew : [],
+            attachments: Array.isArray(s.attachments) ? s.attachments : [],
+            checklist: Array.isArray(s.checklist) ? s.checklist : [],
           })),
         };
       }

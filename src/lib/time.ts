@@ -76,7 +76,10 @@ export function addDaysToDateStr(dateStr: string, days: number): string {
   return getDushanbeParts(new Date(ms)).dateStr;
 }
 
-export function formatRussianDate(dateStr: string | null, opts: { withYear?: boolean; withWeekday?: boolean } = {}): string {
+export function formatRussianDate(
+  dateStr: string | null,
+  opts: { withYear?: boolean; withWeekday?: boolean; relative?: boolean } = {}
+): string {
   if (!dateStr) return 'Дата не указана';
   const ms = dushanbeToEpochMs(dateStr, '12:00');
   if (Number.isNaN(ms)) return dateStr;
@@ -84,8 +87,9 @@ export function formatRussianDate(dateStr: string | null, opts: { withYear?: boo
   const today = getDushanbeParts().dateStr;
   const tomorrow = addDaysToDateStr(today, 1);
 
-  if (dateStr === today && !opts.withYear) return 'Сегодня';
-  if (dateStr === tomorrow && !opts.withYear) return 'Завтра';
+  const relative = opts.relative !== false && !opts.withYear;
+  if (dateStr === today && relative) return 'Сегодня';
+  if (dateStr === tomorrow && relative) return 'Завтра';
 
   const formatOpts: Intl.DateTimeFormatOptions = {
     timeZone: DUSHANBE_TZ,

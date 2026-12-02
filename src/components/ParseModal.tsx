@@ -14,6 +14,7 @@ import { parseWithClaudeFallback } from '../lib/llmParser';
 import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { normalizeTjPhone } from '../lib/phone';
 import { useApp } from '../lib/store';
+import { SummaryInput } from './SummaryInput';
 import { Dialog } from './Dialog';
 
 interface ParseModalProps {
@@ -243,37 +244,20 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
     >
       {step === 'input' && (
         <div class="parse-input-step">
-          <div class="parse-toolbar">
-            <button type="button" class="btn btn-sm btn-ghost" onClick={handlePasteClipboard}>
-              📋 Вставить из буфера
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost"
-              onClick={() =>
-                setRawText(
-                  'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nОператор: Фарход Каримов\nЯзык: Таджикский\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
-                )
-              }
-            >
-              Пример
-            </button>
-          </div>
-
-          {clipboardError && <p class="inline-warn">{clipboardError}</p>}
-
-          <label class="visually-hidden" for="summary-textarea">
-            Текст саммари
-          </label>
-          <textarea
+          <SummaryInput
             id="summary-textarea"
-            class="summary-textarea"
-            rows={9}
             value={rawText}
-            onInput={(e) => setRawText((e.target as HTMLTextAreaElement).value)}
+            onInput={setRawText}
             placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nАвтор: ...\nОператор: ...\nЯзык: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
             autoFocus
+            toolbarExtra={
+              <button type="button" class="btn btn-sm btn-ghost" onClick={handlePasteClipboard}>
+                📋 Вставить из буфера
+              </button>
+            }
           />
+
+          {clipboardError && <p class="inline-warn">{clipboardError}</p>}
 
           <div class="dialog-actions dialog-actions--spread">
             <button type="button" class="btn btn-ghost" onClick={handleManualEmpty}>

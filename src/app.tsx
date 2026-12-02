@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Shoot, ShootFilter } from './types/domain';
+import type { InterfaceViewMode, Shoot, ShootFilter } from './types/domain';
 import { AppProvider, useApp } from './lib/store';
 import { getDushanbeParts } from './lib/time';
 import { AdManagerView } from './components/AdManagerView';
@@ -12,9 +12,16 @@ import { EntityDrawer, type EntityTarget } from './components/EntityDrawer';
 import { HomeView } from './components/HomeView';
 import { InsightsModal, type InsightsTab } from './components/InsightsModal';
 import { MoreSheet } from './components/MoreSheet';
-import { OperatorView } from './components/OperatorView';
+import { CrewView } from './components/CrewView';
 import { ParseModal } from './components/ParseModal';
 import { ShootDetailsPanel } from './components/ShootDetailsModal';
+
+const VIEW_LABELS: Record<InterfaceViewMode, string> = {
+  admin: 'Админ',
+  operator: 'Оператор',
+  author: 'Автор',
+  ad_manager: 'Рекламный менеджер',
+};
 
 function AppShell() {
   const {
@@ -142,7 +149,7 @@ function AppShell() {
         <div class="preview-mode-bar">
           <span>
             Режим предпросмотра:{' '}
-            <strong>{viewOverride === 'operator' ? 'Оператор / Автор' : 'Рекламный менеджер'}</strong>
+            <strong>{VIEW_LABELS[viewOverride]}</strong>
           </span>
           <button
             type="button"
@@ -170,12 +177,7 @@ function AppShell() {
             </span>
           </button>
 
-          {activeViewMode === 'operator' && (
-            <span class="status-banner">Оператор / Автор</span>
-          )}
-          {activeViewMode === 'ad_manager' && (
-            <span class="status-banner">Рекламный менеджер</span>
-          )}
+          {activeViewMode !== 'admin' && <span class="status-banner">{VIEW_LABELS[activeViewMode]}</span>}
 
           {!isOnline && (
             <span class="status-banner is-offline" title="Работает локальный кэш">
@@ -265,8 +267,8 @@ function AppShell() {
       {activeViewMode !== 'ad_manager' && (
         <main class="main-layout">
           <div class={`pane-left ${mobileTab === 'calendar' ? 'mobile-hidden' : ''}`}>
-            {activeViewMode === 'operator' ? (
-              <OperatorView onOpenShoot={handleOpenShoot} />
+            {activeViewMode === 'operator' || activeViewMode === 'author' ? (
+              <CrewView key={activeViewMode} kind={activeViewMode} onOpenShoot={handleOpenShoot} />
             ) : (
               <HomeView
                 onOpenShoot={handleOpenShoot}

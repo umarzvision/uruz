@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'p
 import type { Session } from '@supabase/supabase-js';
 import type {
   AppNotification,
+  AttachmentLink,
   ClientEntity,
   ContactEntity,
   FormatEntity,
@@ -59,6 +60,7 @@ export interface SaveDraftOptions {
   status?: ShootStatus;
   priority?: ShootPriority;
   importance?: ShootImportance;
+  attachments?: AttachmentLink[];
 }
 
 interface AppContextValue {
@@ -507,6 +509,39 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     [supabase, session, reportRejected, refreshFromRemote]
   );
 
+  /** Личное уведомление сотруднику, которого только что назначили автором или оператором. */
+  const notifyNewlyAssigned = useCallback(
+    async (before: Shoot, after: Shoot) => {
+      if (!supabase || !session || !navigator.onLine) return;
+      if (after.status === 'draft' || after.status === 'cancelled') return;
+      const added = (prevIds: string[], nextIds: string[]) => nextIds.filter((id) => !prevIds.includes(id));
+      const roles = [
+        ...added(before.host_ids, after.host_ids).map((pid) => ({ pid, role: 'автор' })),
+        ...added(before.operator_ids ?? [], after.operator_ids ?? []).map((pid) => ({ pid, role: 'оператор' })),
+      ];
+      const when = after.date
+        ? `${after.date.split('-').reverse().slice(0, 2).join('.')}${after.time_start ? ` в ${after.time_start}` : ''}`
+        : 'дата уточняется';
+      const rows: AppNotification[] = [];
+      for (const { pid, role } of roles) {
+        for (const prof of data.profiles.filter((p) => p.person_id === pid && p.id !== currentProfile?.id)) {
+          rows.push({
+            id: makeUuid(),
+            user_id: prof.id,
+            target_role: null,
+            shoot_id: after.id,
+            title: `Вас назначили: ${role}`,
+            body: `«${after.topic}» · ${when}${after.address ? ` · ${after.address}` : ''}`,
+            read_at: null,
+            created_at: new Date().toISOString(),
+          });
+        }
+      }
+      if (rows.length > 0) await supabase.from('notifications').insert(rows);
+    },
+    [supabase, session, data.profiles, currentProfile]
+  );
+
   const createShootFromDraft = useCallback(
     async (draft: ParsedShootDraft, opts: SaveDraftOptions = {}): Promise<Shoot> => {
       const nowIso = new Date().toISOString();
@@ -657,7 +692,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           done: false,
         })),
         notes: draft.notes.trim(),
-        attachments: [],
+        attachments: opts.attachments ?? [],
         raw_text: draft.rawText,
         deleted_at: null,
         created_by: currentProfile?.id ?? null,
@@ -692,6 +727,10 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       triggerHaptic(12);
       await enqueueAndSync(syncBatch);
 
+      if (newShoot.status !== 'draft') {
+        await notifyNewlyAssigned({ ...newShoot, host_ids: [], operator_ids: [] }, newShoot);
+      }
+
       if (opts.isAdOrder) {
         const notif: AppNotification = {
           id: makeUuid(),
@@ -711,7 +750,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
 
       return newShoot;
     },
-    [data.formats, data.clients, data.people, data.contacts, currentProfile, enqueueAndSync, supabase, session]
+    [data.formats, data.clients, data.people, data.contacts, currentProfile, enqueueAndSync, supabase, session, notifyNewlyAssigned]
   );
 
   const pushAcceptanceNotification = useCallback(
@@ -742,12 +781,14 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     async (shootId: string, patch: Partial<Shoot>, historyAction = 'updated') => {
       const nowIso = new Date().toISOString();
       let updatedShoot: Shoot | null = null;
+      let previousShoot: Shoot | null = null;
       let wasDraftAccepted = false;
       const syncBatch: SyncQueueItem[] = [];
 
       setData((prev) => {
         const target = prev.shoots.find((s) => s.id === shootId);
         if (!target) return prev;
+        previousShoot = target;
         if (
           target.status === 'draft' &&
           patch.status &&
@@ -792,8 +833,15 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       if (wasDraftAccepted && updatedShoot) {
         await pushAcceptanceNotification(updatedShoot);
       }
+      if (updatedShoot && previousShoot && (patch.host_ids || patch.operator_ids || wasDraftAccepted)) {
+        // При принятии заявки уведомляем всех уже назначенных
+        const before: Shoot = wasDraftAccepted
+          ? { ...(previousShoot as Shoot), host_ids: [], operator_ids: [] }
+          : previousShoot;
+        await notifyNewlyAssigned(before, updatedShoot);
+      }
     },
-    [currentProfile, enqueueAndSync, pushAcceptanceNotification]
+    [currentProfile, enqueueAndSync, pushAcceptanceNotification, notifyNewlyAssigned]
   );
 
   const acceptShootOrder = useCallback(
@@ -1252,12 +1300,18 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     currentProfile?.role === 'ad_manager';
   const canManageTeam = isDemoMode || currentProfile?.role === 'admin';
 
-  const baseRoleMode: InterfaceViewMode =
-    isDemoMode || currentProfile?.role === 'admin' || currentProfile?.role === 'manager'
-      ? 'admin'
-      : currentProfile?.role === 'ad_manager'
-      ? 'ad_manager'
-      : 'operator';
+  const baseRoleMode: InterfaceViewMode = (() => {
+    if (isDemoMode) return 'admin';
+    const role = currentProfile?.role;
+    if (role === 'admin' || role === 'manager') return 'admin';
+    if (role === 'ad_manager') return 'ad_manager';
+    if (role === 'operator') return 'operator';
+    if (role === 'author') return 'author';
+    // Старая общая роль 'member': интерфейс по карточке сотрудника, к которой привязан аккаунт
+    const person = data.people.find((p) => p.id === currentProfile?.person_id);
+    if (person && person.is_host && !person.is_operator) return 'author';
+    return 'operator';
+  })();
 
   const activeViewMode: InterfaceViewMode =
     canManageTeam && viewOverride ? viewOverride : baseRoleMode;

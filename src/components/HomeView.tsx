@@ -4,6 +4,7 @@ import { buildTelHref } from '../lib/phone';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
 import { formatCountdown, formatRussianDate, getDushanbeParts, getWeekBounds } from '../lib/time';
+import { getActualShoots } from '../lib/upcoming';
 
 interface HomeViewProps {
   onOpenShoot: (shoot: Shoot) => void;
@@ -34,13 +35,8 @@ export function HomeView({
     ? data.shoots.filter((s) => !s.deleted_at && s.status === 'draft')
     : [];
 
-  // Active shoots that haven't been cancelled or delivered yet
-  const activeUpcoming = data.shoots.filter((s) => {
-    if (s.status === 'cancelled' || s.status === 'delivered') return false;
-    if (!s.date) return false;
-    // Include today's shoots even if time started recently, plus all future shoots
-    return s.date >= todayStr;
-  });
+  // Ближайшие актуальные съёмки: принятые и ещё не закончившиеся (без непринятых заявок и уже отснятых)
+  const activeUpcoming = getActualShoots(data.shoots, now);
 
   const nextShoot = activeUpcoming[0] ?? null;
   const thisWeekRest = activeUpcoming.slice(1).filter((s) => s.date && s.date <= weekBounds.end);
@@ -103,6 +99,7 @@ export function HomeView({
               onClick={() => onOpenShoot(pendingOrders[0])}
             >
               {pendingOrders[0].topic}
+              {pendingOrders[0].attachments?.length ? ` · 📎 ${pendingOrders[0].attachments.length}` : ''}
             </button>
           </div>
           <button

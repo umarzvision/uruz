@@ -5,6 +5,9 @@ import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
 import { formatRussianDate } from '../lib/time';
+import { uploadAttachments } from '../lib/attachments';
+import { AttachmentList, AttachmentPicker } from './Attachments';
+import { SummaryInput } from './SummaryInput';
 
 export function AdManagerView() {
   const {
@@ -15,11 +18,14 @@ export function AdManagerView() {
     markNotificationRead,
     now,
     isDemoMode,
+    updateShoot,
   } = useApp();
 
   const [rawText, setRawText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sentShoot, setSentShoot] = useState<Shoot | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [submitError, setSubmitError] = useState('');
 
   const unreadAlerts = useMemo(
     () =>
@@ -37,7 +43,14 @@ export function AdManagerView() {
     const text = rawText.trim();
     if (!text || submitting) return;
     setSubmitting(true);
+    setSubmitError('');
     try {
+      // Сначала файлы: если загрузка не удалась, заявка не отправится без них
+      const folder = `orders/${crypto.randomUUID?.() ?? Date.now()}`;
+      const attachments = files.length
+        ? await uploadAttachments(files, { folder, uploadedBy: currentProfile?.id ?? null })
+        : [];
+
       const dicts = {
         formats: data.formats,
         clients: data.clients,
@@ -55,9 +68,13 @@ export function AdManagerView() {
       const created = await createShootFromDraft(draft, {
         asDraft: true,
         isAdOrder: true,
+        attachments,
       });
       setSentShoot(created);
       setRawText('');
+      setFiles([]);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Не удалось отправить заявку');
     } finally {
       setSubmitting(false);
     }
@@ -97,6 +114,7 @@ export function AdManagerView() {
               {sentShoot.topic}
               {sentShoot.language ? ` · ${sentShoot.language}` : ''}
               {sentShoot.date ? ` · ${formatRussianDate(sentShoot.date, { withYear: true })}` : ''}
+              {sentShoot.attachments.length ? ` · 📎 ${sentShoot.attachments.length}` : ''}
             </p>
             <button
               type="button"
@@ -108,40 +126,30 @@ export function AdManagerView() {
           </div>
         ) : (
           <form class="parse-input-step" onSubmit={handleSubmit}>
-            <div class="ad-card-head ad-card-head--row">
+            <div class="ad-card-head">
               <h1 class="ad-card-title">Заявка на съёмки</h1>
-              <button
-                type="button"
-                class="btn btn-sm btn-ghost"
-                onClick={() =>
-                  setRawText(
-                    'Формат: Дежурный по городу\nЗаказчик: ЗетМобайл\nТема: Акция Чархи икбол\nАвтор: Субхон Джалилов\nЯзык: Таджикский\nАдрес: Айни, 50/2, БЦ Созидание (ориентир Скорая)\nДата: 1.12\nВремя: 14:30\nКонтакт: 444448888 - Азиза пиар Менеджер'
-                  )
-                }
-              >
-                Пример
-              </button>
             </div>
 
-            <label class="visually-hidden" for="ad-summary-input">
-              Заявка на съёмки
-            </label>
-            <textarea
+            <SummaryInput
               id="ad-summary-input"
-              class="summary-textarea ad-summary-textarea"
-              rows={9}
               value={rawText}
-              onInput={(e) => setRawText((e.target as HTMLTextAreaElement).value)}
+              onInput={setRawText}
+              withOperator={false}
+              textareaClass="ad-summary-textarea"
               placeholder={'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:'}
               autoFocus
             />
+
+            <AttachmentPicker files={files} onChange={setFiles} demo={isDemoMode} disabled={submitting} />
+
+            {submitError && <p class="form-error" role="alert">❌ {submitError}</p>}
 
             <button
               type="submit"
               class="btn btn-primary btn-lg"
               disabled={!rawText.trim() || submitting}
             >
-              {submitting ? 'Отправляем…' : 'Отправить'}
+              {submitting ? (files.length ? 'Загружаем файлы…' : 'Отправляем…') : 'Отправить'}
             </button>
           </form>
         )}
@@ -168,7 +176,21 @@ export function AdManagerView() {
                       {s.language ? ` · ${s.language}` : ''} · {r.client?.name || 'Без заказчика'} ·{' '}
                       <strong>{statusLabel}</strong>
                     </div>
+                    {s.attachments.length > 0 && <AttachmentList attachments={s.attachments} compact />}
                   </div>
+                  {s.status === 'draft' && (
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-danger-ghost"
+                      onClick={() => {
+                        if (window.confirm(`Отменить заявку «${s.topic}»?`)) {
+                          updateShoot(s.id, { status: 'cancelled' }, 'cancelled');
+                        }
+                      }}
+                    >
+                      Отменить
+                    </button>
+                  )}
                 </div>
               );
             })}

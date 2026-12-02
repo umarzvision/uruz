@@ -1,5 +1,7 @@
-export type UserRole = 'admin' | 'ad_manager' | 'manager' | 'member' | 'pending';
-export type InterfaceViewMode = 'admin' | 'operator' | 'ad_manager';
+export type UserRole = 'admin' | 'ad_manager' | 'manager' | 'operator' | 'author' | 'member' | 'pending';
+/** Роли съёмочной группы (видят расписание, меняют статус/чек-лист/примечания своих съёмок). 'member' — старая общая роль. */
+export const CREW_ROLES: UserRole[] = ['operator', 'author', 'member'];
+export type InterfaceViewMode = 'admin' | 'operator' | 'author' | 'ad_manager';
 
 export type ShootStatus =
   | 'draft'
@@ -96,8 +98,17 @@ export interface ChecklistItem {
 }
 
 export interface AttachmentLink {
+  /** Имя файла для показа (оригинальное) */
   label: string;
-  url: string;
+  /** Прямая ссылка (внешняя ссылка или data: в демо-режиме) */
+  url?: string;
+  /** Путь в Supabase Storage (бакет attachments) */
+  path?: string;
+  id?: string;
+  size?: number;
+  type?: string;
+  uploaded_at?: string;
+  uploaded_by?: string | null;
 }
 
 export interface ShootHistoryEntry {

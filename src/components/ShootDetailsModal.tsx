@@ -3,6 +3,7 @@ import {
   IMPORTANCE_META,
   PRIORITY_META,
   SHOOT_STATUSES,
+  type AttachmentLink,
   type Shoot,
   type ShootImportance,
   type ShootPriority,
@@ -18,6 +19,8 @@ import {
   resolveShootEntities,
 } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
+import { deleteAttachmentFile, uploadAttachments } from '../lib/attachments';
+import { AttachmentList, AttachmentPicker } from './Attachments';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
@@ -558,6 +561,8 @@ export function ShootDetailsPanel({
         </form>
       </div>
 
+      <ShootAttachmentsBlock shoot={liveShoot} canEdit={canEditShoots} />
+
       {/* Notes & Editing Deadline */}
       <div class="details-block">
         <div class="form-grid-2" style={{ marginBottom: '10px' }}>
@@ -745,4 +750,67 @@ function formatHistoryAction(action: string): string {
     deleted: 'удалил(а) съёмку',
   };
   return map[action] ?? 'обновил(а)';
+}
+
+function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: boolean }) {
+  const { updateShoot, currentProfile, isDemoMode } = useApp();
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const attachments = shoot.attachments ?? [];
+
+  if (!canEdit && attachments.length === 0) return null;
+
+  const handleUpload = async () => {
+    if (files.length === 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const uploaded = await uploadAttachments(files, {
+        folder: `shoots/${shoot.id}`,
+        uploadedBy: currentProfile?.id ?? null,
+      });
+      await updateShoot(shoot.id, { attachments: [...attachments, ...uploaded] }, 'attachments_added');
+      setFiles([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить файлы');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemove = async (att: AttachmentLink) => {
+    if (!window.confirm(`Удалить файл «${att.label}»?`)) return;
+    await updateShoot(
+      shoot.id,
+      { attachments: attachments.filter((a) => (a.id || a.label) !== (att.id || att.label)) },
+      'attachments_removed'
+    );
+    await deleteAttachmentFile(att).catch(() => undefined);
+  };
+
+  return (
+    <div class="details-block">
+      <h3 class="entity-section-title">Материалы от заказчика</h3>
+      {attachments.length === 0 && <p class="meta-muted">Пресс-релизы, инфо и другие файлы пока не прикреплены.</p>}
+      <AttachmentList attachments={attachments} onRemove={canEdit ? handleRemove : undefined} />
+      {canEdit && (
+        <>
+          <AttachmentPicker
+            files={files}
+            onChange={setFiles}
+            demo={isDemoMode}
+            disabled={busy}
+            existingCount={attachments.length}
+          />
+          {files.length > 0 && (
+            <button type="button" class="btn btn-sm btn-primary" disabled={busy} onClick={handleUpload}>
+              {busy ? 'Загружаем…' : `Загрузить (${files.length})`}
+            </button>
+          )}
+          {error && <p class="form-error">❌ {error}</p>}
+        </>
+      )}
+    </div>
+  );
 }

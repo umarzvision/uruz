@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { parseShootSummary } from '../src/lib/parser';
+import { createSeedData } from '../src/lib/storage';
+import { formatRussianDate, getDushanbeParts } from '../src/lib/time';
+import { getActualShoots } from '../src/lib/upcoming';
+import { buildExampleSummary } from '../src/components/SummaryInput';
+import { validateAttachmentFiles } from '../src/lib/attachments';
+import type { Shoot } from '../src/types/domain';
+
+const SEED = createSeedData();
+const base = SEED.shoots[0];
+const mk = (over: Partial<Shoot>): Shoot => ({ ...base, id: Math.random().toString(16), ...over });
+
+describe('getActualShoots — ближайшие актуальные задачи', () => {
+  const now = new Date('2026-12-02T15:00:00+05:00');
+
+  it('пропускает закончившиеся, отснятые, черновики и сортирует по времени', () => {
+    const list = getActualShoots(
+      [
+        mk({ topic: 'утро', date: '2026-12-02', time_start: '09:00', time_end: '10:00', status: 'confirmed' }),
+        mk({ topic: 'вечер', date: '2026-12-02', time_start: '21:30', time_end: '', status: 'confirmed' }),
+        mk({ topic: 'идёт', date: '2026-12-02', time_start: '14:00', time_end: '16:00', status: 'today' }),
+        mk({ topic: 'черновик', date: '2026-12-03', time_start: '10:00', status: 'draft' }),
+        mk({ topic: 'отснято', date: '2026-12-03', time_start: '10:00', status: 'shot' }),
+        mk({ topic: 'завтра', date: '2026-12-03', time_start: '08:00', status: 'postponed' }),
+      ],
+      now
+    );
+    expect(list.map((s) => s.topic)).toEqual(['идёт', 'вечер', 'завтра']);
+  });
+});
+
+describe('formatRussianDate для оператора/автора', () => {
+  it('без relative пишет дату, а не «Сегодня»', () => {
+    const today = getDushanbeParts().dateStr;
+    expect(formatRussianDate(today)).toBe('Сегодня');
+    expect(formatRussianDate(today, { relative: false })).not.toBe('Сегодня');
+    expect(formatRussianDate('2026-12-02', { relative: false, withWeekday: true })).toMatch(/2 декабря/);
+  });
+});
+
+describe('Пример саммари', () => {
+  it('разбирается парсером без ошибок', () => {
+    const res = parseShootSummary(buildExampleSummary(true), {
+      dictionaries: { formats: SEED.formats, clients: SEED.clients, people: SEED.people, contacts: SEED.contacts },
+    });
+    expect(res.format).toBe('Дежурный по городу');
+    expect(res.client).toBe('ЗетМобайл');
+    expect(res.hosts).toContain('Субхон Джалилов');
+    expect(res.operators).toContain('Фарход Каримов');
+    expect(res.timeStart).toBe('14:30');
+    expect(res.contactPhone).toMatch(/^\+992/);
+    expect(res.date).not.toBeNull();
+  });
+});
+
+describe('validateAttachmentFiles', () => {
+  const file = (name: string, size: number) => ({ name, size }) as File;
+  it('пропускает документы и отклоняет исполняемые и слишком большие', () => {
+    expect(validateAttachmentFiles([file('press-release.pdf', 1000)], 0, false)).toBeNull();
+    expect(validateAttachmentFiles([file('virus.exe', 1000)], 0, false)).toMatch(/нельзя/);
+    expect(validateAttachmentFiles([file('big.pdf', 30 * 1024 * 1024)], 0, false)).toMatch(/больше/);
+    expect(validateAttachmentFiles([file('a.pdf', 3 * 1024 * 1024)], 0, true)).toMatch(/демо/);
+    expect(validateAttachmentFiles([file('a.pdf', 10)], 10, false)).toMatch(/не больше/);
+  });
+});

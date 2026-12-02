@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Anjom</title>
+  <!-- Ustokhona family icon: orange squircle + white Inter Bold letter + yellow dot -->
+  <rect id="bg" x="14" y="14" width="484" height="484" rx="120" fill="#F25C19"/>
+  <path id="letter" fill="#FFFFFF" d="M128.54 357H181.69L194.84 314.02H262.08L275.77 357H329.46L260.05 155H195.92ZM206.09 277.42 208.8 268.74C215.44 245.83 221.41 220.34 227.51 193.1C234.02 220.21 240.66 245.7 247.71 268.74L250.42 277.42Z"/>
+  <circle id="dot" cx="377.5" cy="327.0" r="30" fill="#FED800"/>
+</svg>

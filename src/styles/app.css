@@ -1,3 +1,5 @@
+@import './fonts.css';
+
 :root {
   color-scheme: light dark;
 
@@ -33,7 +35,11 @@
   --radius-sm: 10px;
   --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
 
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-sf: "SF Pro Text", "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, "Inter Fallback",
+    system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sf-display: "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, "Inter Fallback", system-ui,
+    "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sf);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
@@ -2051,4 +2057,437 @@ dialog.anjom-dialog::backdrop {
   font-weight: 600;
   outline: none;
   width: 100%;
+}
+
+/* Кнопки и поля наследуют SF Pro (браузеры по умолчанию ставят им свой шрифт) */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* ===== Интерфейсы оператора и автора ===== */
+.crew-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.crew-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: border-color 0.15s ease;
+}
+
+.crew-hero:hover,
+.crew-hero:focus-visible {
+  border-color: rgba(242, 92, 25, 0.45);
+}
+
+.crew-hero.is-soon {
+  border-color: rgba(242, 92, 25, 0.55);
+  box-shadow: 0 14px 34px -14px rgba(242, 92, 25, 0.45);
+}
+
+.crew-hero-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.crew-when {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.crew-date {
+  font-family: var(--font-sf-display);
+  font-size: clamp(1.6rem, 6.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.crew-time {
+  font-family: var(--font-sf-display);
+  font-size: clamp(2.4rem, 11vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-main-person {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.crew-role-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.crew-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.crew-name {
+  font-weight: 600;
+}
+
+.crew-name--big {
+  font-family: var(--font-sf-display);
+  font-size: clamp(1.3rem, 5.4vw, 1.6rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.crew-name.is-me {
+  color: var(--accent);
+}
+
+.crew-name-missing {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.crew-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.crew-other-person {
+  font-size: 0.95rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.crew-other-person .crew-name {
+  color: var(--text);
+}
+
+.crew-topic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.crew-topic .status-dot {
+  flex-shrink: 0;
+}
+
+.crew-meta {
+  font-size: 0.92rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.crew-notes {
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.crew-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: default;
+}
+
+.crew-hero .op-actions .btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+}
+
+.crew-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crew-row {
+  display: grid;
+  grid-template-columns: minmax(118px, auto) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.crew-row:hover {
+  border-color: rgba(242, 92, 25, 0.4);
+}
+
+.crew-row-when {
+  display: flex;
+  flex-direction: column;
+}
+
+.crew-row-date {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.crew-row-time {
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crew-row-person {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crew-row-topic {
+  font-size: 0.88rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ===== Поле саммари с вкладкой «Пример» ===== */
+.summary-input {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-input-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.segmented--compact .seg-btn {
+  padding-inline: 14px;
+}
+
+.summary-example {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-example-text {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(242, 92, 25, 0.45);
+  background: var(--accent-soft);
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+  min-height: 200px;
+}
+
+.summary-example-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary-example-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* ===== Вложения ===== */
+.attach-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.attach-picker.is-dragover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.attach-hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.attach-picker .attach-list,
+.attach-picker .inline-warn {
+  flex-basis: 100%;
+}
+
+.attach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.attach-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.attach-icon {
+  flex-shrink: 0;
+}
+
+.attach-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.attach-name--link {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.attach-name--link:hover {
+  text-decoration: underline;
+}
+
+.attach-size {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.attach-remove {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+}
+
+.attach-saved.is-compact .attach-item {
+  padding: 4px 6px;
+}
+
+.segmented {
+  flex-wrap: wrap;
+}
+
+.crew-hero-kicker .countdown-pill {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.crew-topic {
+  flex-wrap: wrap;
+}
+
+.crew-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.summary-input .segmented--compact {
+  flex-wrap: nowrap;
+}
+
+.summary-input .seg-btn {
+  white-space: nowrap;
 }

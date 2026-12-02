@@ -41,11 +41,11 @@ begin
     assigned_role := 'admin';
   elsif app_role in ('admin', 'ad_manager', 'manager', 'member') then
     assigned_role := app_role;
-  elsif new.invited_at is not null or new.email_confirmed_at is not null then
-    -- Приглашён админом (Invite user) или создан админом с подтверждённой почтой
+  elsif new.invited_at is not null then
     assigned_role := 'member';
   else
-    -- Самостоятельная регистрация через публичный API — ждёт одобрения админа
+    -- Самостоятельная регистрация (и пользователь, созданный вручную в Dashboard) ждёт,
+    -- пока админ выдаст роль в приложении. Приглашённые получают 'member' триггером ниже.
     assigned_role := 'pending';
   end if;
 
@@ -61,6 +61,23 @@ begin
   return new;
 end;
 $$;
+
+-- 2b. Приглашение (Invite user) проставляет invited_at уже после создания пользователя —
+--     в этот момент повышаем 'pending' до 'member'. Публичная регистрация invited_at не ставит.
+create or replace function public.handle_user_invited()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.invited_at is null and new.invited_at is not null then
+    update public.profiles set role = 'member' where id = new.id and role = 'pending';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_invited on auth.users;
+create trigger on_auth_user_invited
+  after update of invited_at on auth.users
+  for each row execute function public.handle_user_invited();
 
 -- 3. Хелпер: является ли текущий пользователь участником команды
 create or replace function public.is_team_member()

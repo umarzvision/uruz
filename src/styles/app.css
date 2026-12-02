@@ -3182,3 +3182,68 @@ textarea {
 .crew-card .bento--action:last-child .bento-action-sub {
   -webkit-line-clamp: 3;
 }
+
+/* Правки карточки: выравнивание, равные плашки, адрес под темой */
+.crew-card {
+  cursor: pointer;
+}
+
+.crew-card .crew-time {
+  font-variant-numeric: normal;
+  margin-left: -0.045em;
+}
+
+.crew-card .bento--person,
+.crew-card .bento--person.is-main {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.crew-card .bento-person {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.crew-card .bento-person-name {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.crew-card .bento--topic {
+  cursor: inherit;
+  gap: 6px;
+}
+
+.crew-address {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.crew-address-icon {
+  flex-shrink: 0;
+}
+
+.crew-address .crew-landmark {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.crew-card .bento-action-icon {
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.crew-card .bento-action-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.2;
+}

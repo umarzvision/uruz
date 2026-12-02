@@ -186,7 +186,19 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
           const assigned = isMine(hero);
           const acked = ackTime(hero);
           return (
-            <article class={`crew-card ${cd.isLive ? 'is-soon' : ''}`}>
+            <article
+              class={`crew-card ${cd.isLive ? 'is-soon' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label={tr(hero.topic)}
+              onClick={() => onOpenShoot(hero)}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onOpenShoot(hero);
+                }
+              }}
+            >
               {/* 1. Когда — дата слева, отсчёт справа на одном уровне, ниже крупное время */}
               <div class="bento bento--when">
                 <div class="bento-when-top">
@@ -203,26 +215,46 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                 )}
               </div>
 
-              {/* 3. Формат, затем тема — минималистично; нажатие открывает все подробности */}
-              <button type="button" class="bento bento--topic" onClick={() => onOpenShoot(hero)}>
+              {/* 3. Формат, тема и адрес */}
+              <div class="bento bento--topic">
                 {(r.format || r.client) && (
                   <span class="bento-format">
                     {[r.format ? tr(r.format.name) : '', r.client?.name].filter(Boolean).join(' · ')}
                   </span>
                 )}
                 <span class="bento-topic-text">{tr(hero.topic)}</span>
+                {hero.address && (
+                  <span class="crew-address">
+                    <span class="crew-address-icon" aria-hidden="true">
+                      📍
+                    </span>
+                    <span>
+                      <strong>{hero.address}</strong>
+                      {hero.landmark && (
+                        <span class="crew-landmark">
+                          ({t('ориентир')}: {tr(hero.landmark)})
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                )}
                 <span class="bento-chevron" aria-hidden="true">
                   ›
                 </span>
-              </button>
+              </div>
 
               {/* 4. Действия: позвонить и адрес */}
               {(telHref || mapHref) && (
-                <div class={`bento-grid-2 ${telHref && mapHref ? '' : 'is-single'}`}>
+                <div
+                  class={`bento-grid-2 ${telHref && mapHref ? '' : 'is-single'}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {telHref && (
                     <a href={telHref} class="bento bento--action">
                       <span class="bento-action-icon" aria-hidden="true">
-                        📞
+                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
+                        </svg>
                       </span>
                       <span class="bento-action-body">
                         <span class="bento-action-title">{r.contact?.name || t('Позвонить')}</span>
@@ -233,14 +265,13 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                   {mapHref && (
                     <a href={mapHref} target="_blank" rel="noopener noreferrer" class="bento bento--action">
                       <span class="bento-action-icon" aria-hidden="true">
-                        📍
+                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" />
+                          <path d="M9 4v13.5M15 6.5V20" />
+                        </svg>
                       </span>
                       <span class="bento-action-body">
                         <span class="bento-action-title">{t('Адрес')}</span>
-                        <span class="bento-action-sub">
-                          {hero.address}
-                          {hero.landmark ? ` (${tr(hero.landmark)})` : ''}
-                        </span>
                       </span>
                     </a>
                   )}
@@ -248,7 +279,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
               )}
 
               {hero.attachments.length > 0 && (
-                <div class="bento bento--files">
+                <div class="bento bento--files" onClick={(e) => e.stopPropagation()}>
                   <span class="bento-label">📎 {t('Материалы от заказчика')}</span>
                   <AttachmentList attachments={hero.attachments} compact />
                 </div>

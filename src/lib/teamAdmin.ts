@@ -49,6 +49,11 @@ export function appUrl(): string {
   return `${window.location.origin}${import.meta.env.BASE_URL}`;
 }
 
+/** Своя короткая ссылка для QR: приложение само подтверждает вход по токену. */
+export function qrLoginUrl(tokenHash: string): string {
+  return `${appUrl()}?login_token=${encodeURIComponent(tokenHash)}`;
+}
+
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error('Работает только в командном режиме (нужен Supabase)');
@@ -81,8 +86,15 @@ export const teamAdmin = {
     person_id: string | null;
     login: string;
     method: 'qr' | 'password';
-  }) => call<{ user_id: string; login: string; link?: string; password?: string }>({ action: 'create_member', ...p }),
-  loginLink: (userId: string) => call<{ link: string }>({ action: 'login_link', user_id: userId }),
+  }) =>
+    call<{ user_id: string; login: string; link?: string; token_hash?: string; password?: string }>({
+      action: 'create_member',
+      ...p,
+    }).then((r) => ({ ...r, link: r.token_hash ? qrLoginUrl(r.token_hash) : r.link })),
+  loginLink: (userId: string) =>
+    call<{ link: string; token_hash?: string }>({ action: 'login_link', user_id: userId }).then((r) => ({
+      link: r.token_hash ? qrLoginUrl(r.token_hash) : r.link,
+    })),
   resetPassword: (userId: string) => call<{ password: string; login: string }>({ action: 'reset_password', user_id: userId }),
   setDisabled: (userId: string, disabled: boolean) =>
     call<{ ok: boolean }>({ action: 'set_disabled', user_id: userId, disabled }),

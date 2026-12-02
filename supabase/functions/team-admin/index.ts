@@ -113,6 +113,7 @@ Deno.serve(async (req) => {
         });
         if (linkErr) return json({ error: linkErr.message }, 500);
         result.link = link?.properties?.action_link ?? null;
+        result.token_hash = link?.properties?.hashed_token ?? null;
       }
       return json(result);
     }
@@ -129,12 +130,16 @@ Deno.serve(async (req) => {
         options: redirectTo ? { redirectTo } : undefined,
       });
       if (linkErr) return json({ error: linkErr.message }, 500);
-      return json({ link: link?.properties?.action_link ?? null });
+      return json({ link: link?.properties?.action_link ?? null, token_hash: link?.properties?.hashed_token ?? null });
     }
 
     if (action === 'reset_password') {
       const password = simplePassword();
-      const { error } = await admin.auth.admin.updateUserById(userId, { password });
+      const { data: before } = await admin.auth.admin.getUserById(userId);
+      const { error } = await admin.auth.admin.updateUserById(userId, {
+        password,
+        app_metadata: { ...(before?.user?.app_metadata ?? {}), login_method: 'password' },
+      });
       if (error) return json({ error: error.message }, 500);
       const { data: u } = await admin.auth.admin.getUserById(userId);
       const email = u?.user?.email ?? '';

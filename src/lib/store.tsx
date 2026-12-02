@@ -291,11 +291,27 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       return;
     }
     let mounted = true;
-    supabase.auth.getSession().then(({ data: res }) => {
+    // Вход по QR-коду: ссылка вида ?login_token=… — подтверждаем её прямо здесь
+    // (не зависит от списка разрешённых адресов перенаправления в Supabase)
+    const params = new URLSearchParams(window.location.search);
+    const loginToken = params.get('login_token');
+    const start = async () => {
+      if (loginToken) {
+        params.delete('login_token');
+        const rest = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        const { error } = await supabase.auth.verifyOtp({ token_hash: loginToken, type: 'magiclink' });
+        if (error) {
+          window.alert('QR-код уже использован или устарел. Попросите админа показать новый.');
+        }
+      }
+      const { data: res } = await supabase.auth.getSession();
       if (!mounted) return;
       setSession(res.session ?? null);
       setAuthLoading(false);
-    });
+    };
+    void start();
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);

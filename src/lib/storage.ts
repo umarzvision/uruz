@@ -313,6 +313,8 @@ export function loadCachedData(useDemoSeed = true): CachedWorkspaceData {
             language: typeof s.language === 'string' ? s.language : '',
             crew: Array.isArray(s.crew) ? s.crew : [],
             attachments: Array.isArray(s.attachments) ? s.attachments : [],
+            acknowledgements:
+              s.acknowledgements && typeof s.acknowledgements === 'object' ? s.acknowledgements : {},
             checklist: Array.isArray(s.checklist) ? s.checklist : [],
           })),
         };

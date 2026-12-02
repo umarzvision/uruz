@@ -4,6 +4,7 @@ import { normalizeEntityKey } from '../lib/storage';
 import { useApp } from '../lib/store';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
+import { PersonAvatar, PersonPhotoEditor } from './PersonAvatar';
 
 interface DirectoriesModalProps {
   open: boolean;
@@ -375,6 +376,9 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
 
       {tab === 'people' && (
         <div class="settings-stack">
+          {canEditShoots && (
+            <p class="meta-muted">Нажмите на кружок 📷, чтобы загрузить фото сотрудника — его увидят операторы и авторы в карточке задания.</p>
+          )}
           <div class="entity-list">
             {data.people.map((p) => {
               const count = data.shoots.filter(
@@ -384,21 +388,23 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
                   s.crew.some((c) => c.person_id === p.id)
               ).length;
               return (
-                <button
-                  key={p.id}
-                  type="button"
-                  class="entity-row entity-row--btn"
-                  onClick={() => {
-                    onClose();
-                    onOpenEntity({ kind: 'person', id: p.id });
-                  }}
-                >
-                  <span>
-                    <strong>{p.full_name}</strong>
-                    <span class="meta-muted"> · {p.role_label} · съёмок: {count}</span>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </button>
+                <div key={p.id} class="entity-row entity-row--person">
+                  {canEditShoots ? <PersonPhotoEditor person={p} /> : <PersonAvatar person={p} size={40} />}
+                  <button
+                    type="button"
+                    class="entity-row-open"
+                    onClick={() => {
+                      onClose();
+                      onOpenEntity({ kind: 'person', id: p.id });
+                    }}
+                  >
+                    <span>
+                      <strong>{p.full_name}</strong>
+                      <span class="meta-muted"> · {p.role_label} · съёмок: {count}</span>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                </div>
               );
             })}
           </div>

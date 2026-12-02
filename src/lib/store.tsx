@@ -91,6 +91,8 @@ interface AppContextValue {
   refreshFromRemote: () => Promise<void>;
   createShootFromDraft: (draft: ParsedShootDraft, opts?: SaveDraftOptions) => Promise<Shoot>;
   updateShoot: (shootId: string, patch: Partial<Shoot>, historyAction?: string) => Promise<void>;
+  /** Оператор/автор подтверждает, что получил и прочитал задание (один раз, отменить нельзя). */
+  acknowledgeShoot: (shootId: string) => Promise<void>;
   duplicateShoot: (shoot: Shoot) => Promise<Shoot>;
   deleteShoot: (shootId: string) => Promise<void>;
   upsertFormat: (fmt: Partial<FormatEntity> & { name: string }) => Promise<FormatEntity>;
@@ -876,6 +878,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         id: makeUuid(),
         topic: `${shoot.topic} (копия)`,
         status: 'draft',
+        ...(shoot.acknowledgements ? { acknowledgements: {} } : {}),
         checklist: shoot.checklist.map((item, idx) => ({ ...item, id: `chk-${Date.now()}-${idx}`, done: false })),
         created_by: currentProfile?.id ?? null,
         updated_by: currentProfile?.id ?? null,
@@ -1069,6 +1072,8 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         phone: normalizeTjPhone(person.phone ?? ''),
         is_host: person.is_host ?? true,
         is_operator: person.is_operator ?? false,
+        // Поле фото отправляем, только если его задали (до миграции 008 колонки может не быть)
+        ...(person.photo_path !== undefined ? { photo_path: person.photo_path } : {}),
       };
       setData((prev) => {
         const exists = prev.people.some((p) => p.id === item.id);
@@ -1293,6 +1298,20 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     [updateMemberProfile]
   );
 
+  const acknowledgeShoot = useCallback(
+    async (shootId: string) => {
+      const pid = currentProfile?.person_id;
+      const shoot = data.shoots.find((x) => x.id === shootId);
+      if (!pid || !shoot || shoot.acknowledgements?.[pid]) return;
+      await updateShoot(
+        shootId,
+        { acknowledgements: { ...(shoot.acknowledgements ?? {}), [pid]: new Date().toISOString() } },
+        'acknowledged'
+      );
+    },
+    [currentProfile, data.shoots, updateShoot]
+  );
+
   const canEditShoots =
     isDemoMode ||
     currentProfile?.role === 'admin' ||
@@ -1390,6 +1409,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     importWorkspaceBackup,
     resetDemoData,
     canEditShoots,
+    acknowledgeShoot,
     canManageTeam,
     activeViewMode,
     viewOverride,

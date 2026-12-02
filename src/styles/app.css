@@ -2726,3 +2726,353 @@ textarea {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* ===== Карточка задания — бенто в духе Apple ===== */
+.crew-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bento {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.18);
+  color: var(--text);
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+
+.bento-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bento-grid-2.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bento-label {
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Когда */
+.bento--when {
+  gap: 2px;
+  padding: 18px 20px 20px;
+}
+
+.crew-card.is-soon .bento--when {
+  background: linear-gradient(160deg, rgba(242, 92, 25, 0.1), rgba(254, 216, 0, 0.08));
+  border-color: rgba(242, 92, 25, 0.35);
+}
+
+.bento-when-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bento-when-top .crew-date {
+  font-size: clamp(1.25rem, 5.4vw, 1.6rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.bento-when-top .countdown-pill {
+  flex-shrink: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.bento--when .crew-time {
+  font-size: clamp(3rem, 15vw, 4.2rem);
+  line-height: 1;
+  margin-top: 4px;
+}
+
+/* С кем */
+.bento--person {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+
+.bento--person.is-main {
+  background: var(--accent-soft);
+  border-color: rgba(242, 92, 25, 0.4);
+}
+
+.bento-person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.bento-person + .bento-person {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.bento-person-name {
+  font-family: var(--font-sf-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.person-avatar {
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.person-avatar--photo {
+  background: var(--surface-2);
+}
+
+/* Формат + тема */
+.bento--topic {
+  cursor: pointer;
+  padding-right: 40px;
+  gap: 4px;
+}
+
+.bento-format {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bento-topic-text {
+  font-size: 1.02rem;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.bento-chevron {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+/* Действия */
+.bento--action {
+  gap: 2px;
+  min-height: 96px;
+  cursor: pointer;
+}
+
+.bento--action:active,
+.bento--topic:active {
+  transform: scale(0.985);
+}
+
+.bento-action-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.bento-action-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-action-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bento--files {
+  gap: 8px;
+}
+
+/* Подтверждение получения */
+.crew-ack {
+  min-height: 58px;
+  width: 100%;
+  border-radius: 18px;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.crew-ack.is-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(34, 197, 94, 0.12);
+  color: #15803d;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.crew-new-badge {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Отметки «получили задание» в подробностях */
+.ack-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ack-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.ack-chip.is-done {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.ack-state {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ack-chip.is-done .ack-state {
+  color: #15803d;
+}
+
+/* Фото сотрудников в справочнике */
+.entity-row--person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.entity-row-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.photo-editor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.photo-editor-btn {
+  position: relative;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.photo-editor-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  font-size: 0.7rem;
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 1px 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.photo-editor-remove {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.photo-editor-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 220px;
+  z-index: 2;
+}
+
+@media (prefers-color-scheme: dark) {
+  .crew-ack.is-done,
+  .ack-chip.is-done .ack-state {
+    color: #4ade80;
+  }
+}
+
+.bento-when-top .crew-date {
+  white-space: nowrap;
+}
+
+.bento-when-top .countdown-pill {
+  flex-shrink: 1;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  max-width: 48%;
+}

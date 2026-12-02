@@ -75,6 +75,8 @@ export interface PersonEntity {
   phone: string;
   is_host: boolean; // Автор
   is_operator?: boolean; // Оператор
+  /** Фото: путь в бакете avatars (или data:-ссылка в демо-режиме). Пусто — показываются инициалы. */
+  photo_path?: string;
 }
 
 export interface ContactEntity {
@@ -144,6 +146,8 @@ export interface Shoot {
   checklist: ChecklistItem[];
   notes: string;
   attachments: AttachmentLink[];
+  /** Кто из съёмочной группы подтвердил, что получил и прочитал задание: person_id → время */
+  acknowledgements?: Record<string, string>;
   raw_text: string;
   deleted_at?: string | null;
   created_by?: string | null;

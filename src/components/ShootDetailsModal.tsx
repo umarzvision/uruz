@@ -21,6 +21,7 @@ import {
 import { triggerHaptic, useApp } from '../lib/store';
 import { deleteAttachmentFile, uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
+import { PersonAvatar } from './PersonAvatar';
 import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
@@ -464,6 +465,8 @@ export function ShootDetailsPanel({
         )}
       </div>
 
+      <AcknowledgementsBlock shoot={liveShoot} />
+
       {/* Status, Priority, Importance */}
       <div class="details-controls-card">
         <div class="control-group">
@@ -475,6 +478,7 @@ export function ShootDetailsPanel({
                 type="button"
                 class={`status-choice ${liveShoot.status === st.id ? 'is-active' : ''}`}
                 style={{ '--pill-color': st.color } as Record<string, string>}
+                disabled={!canEditShoots}
                 onClick={() => updateShoot(liveShoot.id, { status: st.id as ShootStatus }, 'status_changed')}
               >
                 <span class="status-dot" />
@@ -816,6 +820,43 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
           {error && <p class="form-error">❌ {error}</p>}
         </>
       )}
+    </div>
+  );
+}
+
+/** Кто из группы подтвердил, что получил задание (видно всем; админу — для контроля). */
+function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
+  const { data } = useApp();
+  const { t } = useI18n();
+  const ids = Array.from(new Set([...(shoot.operator_ids ?? []), ...shoot.host_ids]));
+  if (ids.length === 0 || shoot.status === 'draft') return null;
+  const acks = shoot.acknowledgements ?? {};
+  return (
+    <div class="ack-block">
+      <span class="control-label">{t('Получили задание')}</span>
+      <div class="ack-list">
+        {ids.map((id) => {
+          const person = data.people.find((p) => p.id === id);
+          if (!person) return null;
+          const at = acks[id];
+          const time = at
+            ? new Intl.DateTimeFormat('ru-RU', {
+                timeZone: 'Asia/Dushanbe',
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              }).format(new Date(at))
+            : '';
+          return (
+            <span key={id} class={`ack-chip ${at ? 'is-done' : ''}`}>
+              <PersonAvatar person={person} size={22} />
+              {person.full_name.split(' ')[0]}
+              <span class="ack-state">{at ? `✓ ${time}` : t('ещё не подтвердил')}</span>
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

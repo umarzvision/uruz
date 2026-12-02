@@ -81,3 +81,14 @@ describe('Таджикский пример и даты', () => {
     expect(statusLabel('today', 'tg', true)).toBe('Дар роҳ');
   });
 });
+
+describe('Логины без почты', () => {
+  it('предлагает логин из имени и превращает логин в служебный email', async () => {
+    const { suggestLogin, loginToEmail, displayLogin } = await import('../src/lib/teamAdmin');
+    expect(suggestLogin('Махмадназар Шарипов')).toBe('mahmadnazar.sh');
+    expect(suggestLogin('Ҷамшед')).toBe('jamshed');
+    expect(loginToEmail(' Mahmadnazar ')).toBe('mahmadnazar@team.anjom.app');
+    expect(loginToEmail('a@b.tj')).toBe('a@b.tj');
+    expect(displayLogin('mahmadnazar@team.anjom.app')).toBe('mahmadnazar');
+  });
+});

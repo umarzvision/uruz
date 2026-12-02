@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useApp } from '../lib/store';
 import { BrandMark } from './BrandMark';
+import { loginToEmail } from '../lib/teamAdmin';
 import { LanguageFooter, useI18n } from '../lib/i18n';
 
 /** Переводит частые ошибки Supabase Auth на русский. */
@@ -36,7 +37,7 @@ export function AuthScreen() {
     setLoading(true);
     try {
       if (mode === 'password') {
-        const res = await signInWithPassword(email, password);
+        const res = await signInWithPassword(loginToEmail(email), password);
         if (res.error) setError(t(translateAuthError(res.error)));
       } else {
         const res = await signInWithMagicLink(email);
@@ -88,18 +89,20 @@ export function AuthScreen() {
 
         <form class="auth-form" onSubmit={handleSubmit}>
           <div class="field-box">
-            <label for="auth-email">Email</label>
+            <label for="auth-email">{mode === 'password' ? t('Логин или email') : 'Email'}</label>
             <input
               id="auth-email"
               name="email"
-              type="email"
+              type={mode === 'password' ? 'text' : 'email'}
+              autoCapitalize="off"
+              autoCorrect="off"
               autocomplete="username"
               spellcheck={false}
               enterKeyHint={mode === 'password' ? 'next' : 'done'}
               required
               value={email}
               onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-              placeholder="name@ustokhona.tj"
+              placeholder={mode === 'password' ? 'mahmadnazar' : 'name@ustokhona.tj'}
             />
           </div>
 

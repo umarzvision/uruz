@@ -3256,3 +3256,101 @@ textarea {
   font-size: 0.92rem;
   color: var(--muted);
 }
+
+/* ===== Доступ сотрудников: QR / логин ===== */
+.team-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.cred-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid rgba(242, 92, 25, 0.45);
+  background: var(--surface);
+}
+
+.cred-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cred-qr {
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  align-self: center;
+  border-radius: 12px;
+  background: #fff;
+  padding: 8px;
+  image-rendering: pixelated;
+}
+
+.cred-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.cred-pass {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cred-pass > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.cred-pass strong {
+  font-size: 1.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.member-access {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.member-access-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.access-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.access-badge.is-off {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.change-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}

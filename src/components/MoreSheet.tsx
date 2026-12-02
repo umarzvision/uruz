@@ -28,6 +28,8 @@ import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 
 import type { InsightsTab } from './InsightsModal';
+import { AddMemberCard, ChangePasswordCard, MemberAccessActions, useTeamAccounts } from './TeamAccess';
+import { displayLogin } from '../lib/teamAdmin';
 
 interface MoreSheetProps {
   open: boolean;
@@ -84,6 +86,7 @@ export function MoreSheet({
     refreshFromRemote,
     now,
   } = useApp();
+  const teamAccounts = useTeamAccounts(canManageTeam && !isDemoMode);
 
   const [tab, setTab] = useState<'upcoming' | 'settings'>(initialTab);
   const [filter, setFilter] = useState<ShootFilter>(initialFilter);
@@ -618,7 +621,7 @@ export function MoreSheet({
             <p class="meta-muted" style={{ marginBottom: '10px' }}>
               {isDemoMode
                 ? 'Сейчас работает локальный демо-режим (данные хранятся на этом устройстве).'
-                : `Вы вошли как ${currentProfile?.full_name} (${currentProfile?.email}), роль: ${ROLE_LABELS[currentProfile?.role ?? 'member']}`}
+                : `Вы вошли как ${currentProfile?.full_name} (${displayLogin(currentProfile?.email)}), роль: ${ROLE_LABELS[currentProfile?.role ?? 'member']}`}
             </p>
 
             {!isDemoMode && (
@@ -626,10 +629,16 @@ export function MoreSheet({
                 <button type="button" class="btn btn-sm btn-secondary" onClick={refreshFromRemote}>
                   ↻ Синхронизировать
                 </button>
+                <ChangePasswordCard />
                 <button type="button" class="btn btn-sm btn-danger-ghost" onClick={signOut}>
                   Выйти
                 </button>
               </div>
+            )}
+
+            {canManageTeam && !isDemoMode && <AddMemberCard onCreated={teamAccounts.reload} />}
+            {canManageTeam && !isDemoMode && teamAccounts.error && (
+              <p class="inline-warn">Способы входа: {teamAccounts.error}</p>
             )}
 
             {canManageTeam && data.profiles.length > 0 && (
@@ -639,7 +648,7 @@ export function MoreSheet({
                     <div class="team-role-info">
                       <strong>{prof.full_name || prof.email}</strong>
                       {prof.role === 'pending' && <span class="pending-badge">новый — выдайте роль</span>}
-                      <span class="meta-muted"> · {prof.email}</span>
+                      <span class="meta-muted"> · {displayLogin(prof.email)}</span>
                     </div>
                     <div class="team-role-controls">
                       <select
@@ -677,6 +686,13 @@ export function MoreSheet({
                         ))}
                       </select>
                     </div>
+                    {!isDemoMode && (
+                      <MemberAccessActions
+                        profile={prof}
+                        account={teamAccounts.accounts.find((a) => a.id === prof.id)}
+                        onChanged={teamAccounts.reload}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

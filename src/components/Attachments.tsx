@@ -9,6 +9,7 @@ import {
   getAttachmentUrl,
   validateAttachmentFiles,
 } from '../lib/attachments';
+import { useI18n } from '../lib/i18n';
 
 interface PickerProps {
   files: File[];
@@ -23,6 +24,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const { t } = useI18n();
 
   const addFiles = (list: FileList | File[] | null) => {
     if (!list) return;
@@ -71,10 +73,10 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >
-        📎 Прикрепить файлы
+        📎 {t('Прикрепить файлы')}
       </button>
       <span class="attach-hint">
-        Пресс-релиз, инфо, логотипы от заказчика · до {demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB} МБ
+        {t('Пресс-релиз, инфо, логотипы от заказчика')} · до {demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB} МБ
       </span>
 
       {files.length > 0 && (

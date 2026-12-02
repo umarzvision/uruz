@@ -21,6 +21,7 @@ import {
 import { triggerHaptic, useApp } from '../lib/store';
 import { deleteAttachmentFile, uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
+import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
@@ -55,6 +56,7 @@ export function ShootDetailsPanel({
     canEditShoots,
     canManageTeam,
   } = useApp();
+  const { lang, t } = useI18n();
 
   const [showRaw, setShowRaw] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -221,14 +223,16 @@ export function ShootDetailsPanel({
         >
           <span class="de-icon" aria-hidden="true">📅</span>
           <span class="de-content">
-            <span class="de-label">Дата и время (Asia/Dushanbe)</span>
+            <span class="de-label">{t('Дата и время')}</span>
             <span class="de-value">
-              {formatRussianDate(liveShoot.date, { withYear: true, withWeekday: true })}
+              {lang === 'tg'
+                ? formatDayDate(liveShoot.date, lang)
+                : formatRussianDate(liveShoot.date, { withYear: true, withWeekday: true })}
               {liveShoot.time_start ? ` · ${liveShoot.time_start}` : ''}
               {liveShoot.time_end ? `–${liveShoot.time_end}` : ''}
             </span>
           </span>
-          <span class="de-arrow" aria-hidden="true">Календарь ›</span>
+          <span class="de-arrow" aria-hidden="true">{t('Календарь')} ›</span>
         </button>
 
         {liveShoot.address && (
@@ -240,13 +244,13 @@ export function ShootDetailsPanel({
             >
               <span class="de-icon" aria-hidden="true">📍</span>
               <span class="de-content">
-                <span class="de-label">Адрес</span>
+                <span class="de-label">{t('Адрес')}</span>
                 <span class="de-value">
                   {liveShoot.address}
                   {liveShoot.landmark && <span class="meta-muted"> ({liveShoot.landmark})</span>}
                 </span>
               </span>
-              <span class="de-arrow" aria-hidden="true">Карты ›</span>
+              <span class="de-arrow" aria-hidden="true">{t('Карты')} ›</span>
             </button>
             {showMapPicker && (
               <div class="sub-action-bar">
@@ -284,7 +288,7 @@ export function ShootDetailsPanel({
         <div class="detail-entity-row detail-entity-row--static">
           <span class="de-icon" aria-hidden="true">🗣</span>
           <span class="de-content">
-            <span class="de-label">Язык съёмки</span>
+            <span class="de-label">{t('Язык съёмки')}</span>
             {canEditShoots ? (
               <input
                 aria-label="Язык съёмки"
@@ -301,7 +305,7 @@ export function ShootDetailsPanel({
                 }}
               />
             ) : (
-              <span class="de-value">{liveShoot.language || 'Не указан'}</span>
+              <span class="de-value">{shootLanguageLabel(liveShoot.language, lang) || t('Не указан')}</span>
             )}
             <datalist id="anjom-det-languages">
               <option value="Таджикский" />
@@ -316,7 +320,7 @@ export function ShootDetailsPanel({
         <div class="detail-entity-row detail-entity-row--static">
           <span class="de-icon" aria-hidden="true">✍️</span>
           <span class="de-content">
-            <span class="de-label">Авторы</span>
+            <span class="de-label">{t('Авторы')}</span>
             <span class="de-chips">
               {resolved.hosts.map((h) => (
                 <button
@@ -328,7 +332,7 @@ export function ShootDetailsPanel({
                   {h.full_name}
                 </button>
               ))}
-              {resolved.hosts.length === 0 && <span class="meta-muted">Не назначен</span>}
+              {resolved.hosts.length === 0 && <span class="meta-muted">{t('не назначен')}</span>}
             </span>
           </span>
           {canEditShoots && data.people.length > 0 && (
@@ -358,7 +362,7 @@ export function ShootDetailsPanel({
         <div class="detail-entity-row detail-entity-row--static">
           <span class="de-icon" aria-hidden="true">🎥</span>
           <span class="de-content">
-            <span class="de-label">Операторы</span>
+            <span class="de-label">{t('Операторы')}</span>
             <span class="de-chips">
               {resolved.operators.map((op) => (
                 <button
@@ -370,7 +374,7 @@ export function ShootDetailsPanel({
                   {op.full_name}
                 </button>
               ))}
-              {resolved.operators.length === 0 && <span class="meta-muted">Не назначен</span>}
+              {resolved.operators.length === 0 && <span class="meta-muted">{t('не назначен')}</span>}
             </span>
           </span>
           {canEditShoots && data.people.length > 0 && (
@@ -420,11 +424,11 @@ export function ShootDetailsPanel({
               <span class="de-icon" aria-hidden="true">📞</span>
               <span class="de-content">
                 <span class="de-label">
-                  Контакт · {[resolved.contact.name, resolved.contact.role].filter(Boolean).join(', ')}
+                  {t('Контакт')} · {[resolved.contact.name, resolved.contact.role].filter(Boolean).join(', ')}
                 </span>
                 <span class="de-value">{resolved.contact.phone || 'Без номера'}</span>
               </span>
-              <span class="de-arrow" aria-hidden="true">Связаться ›</span>
+              <span class="de-arrow" aria-hidden="true">{t('Связаться')} ›</span>
             </button>
             {showPhoneActions && resolved.contact.phone && (
               <div class="sub-action-bar">
@@ -463,7 +467,7 @@ export function ShootDetailsPanel({
       {/* Status, Priority, Importance */}
       <div class="details-controls-card">
         <div class="control-group">
-          <span class="control-label">Статус</span>
+          <span class="control-label">{t('Статус')}</span>
           <div class="pill-scroller">
             {SHOOT_STATUSES.map((st) => (
               <button
@@ -474,7 +478,7 @@ export function ShootDetailsPanel({
                 onClick={() => updateShoot(liveShoot.id, { status: st.id as ShootStatus }, 'status_changed')}
               >
                 <span class="status-dot" />
-                {st.label}
+                {statusLabel(st.id as ShootStatus, lang)}
               </button>
             ))}
           </div>
@@ -521,7 +525,7 @@ export function ShootDetailsPanel({
       {/* Checklist */}
       <div class="details-block">
         <div class="details-footer-links" style={{ marginBottom: '8px' }}>
-          <h3 class="entity-section-title" style={{ margin: 0 }}>Чек-лист</h3>
+          <h3 class="entity-section-title" style={{ margin: 0 }}>{t('Чек-лист')}</h3>
           {resolved.format && resolved.format.default_checklist.length > 0 && (
             <button
               type="button"
@@ -583,7 +587,7 @@ export function ShootDetailsPanel({
             />
           </div>
         </div>
-        <h3 class="entity-section-title">Примечания</h3>
+        <h3 class="entity-section-title">{t('Примечания')}</h3>
         <textarea
           class="notes-textarea"
           rows={3}
@@ -754,6 +758,7 @@ function formatHistoryAction(action: string): string {
 
 function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: boolean }) {
   const { updateShoot, currentProfile, isDemoMode } = useApp();
+  const { t } = useI18n();
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -791,7 +796,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
 
   return (
     <div class="details-block">
-      <h3 class="entity-section-title">Материалы от заказчика</h3>
+      <h3 class="entity-section-title">{t('Материалы от заказчика')}</h3>
       {attachments.length === 0 && <p class="meta-muted">Пресс-релизы, инфо и другие файлы пока не прикреплены.</p>}
       <AttachmentList attachments={attachments} onRemove={canEdit ? handleRemove : undefined} />
       {canEdit && (

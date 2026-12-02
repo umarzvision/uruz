@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useApp } from '../lib/store';
 import { BrandMark } from './BrandMark';
+import { LanguageFooter, useI18n } from '../lib/i18n';
 
 /** Переводит частые ошибки Supabase Auth на русский. */
 export function translateAuthError(message: string): string {
@@ -19,6 +20,7 @@ export function translateAuthError(message: string): string {
 
 export function AuthScreen() {
   const { signInWithPassword, signInWithMagicLink } = useApp();
+  const { t } = useI18n();
   const [mode, setMode] = useState<'password' | 'magic'>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,10 +37,10 @@ export function AuthScreen() {
     try {
       if (mode === 'password') {
         const res = await signInWithPassword(email, password);
-        if (res.error) setError(translateAuthError(res.error));
+        if (res.error) setError(t(translateAuthError(res.error)));
       } else {
         const res = await signInWithMagicLink(email);
-        if (res.error) setError(translateAuthError(res.error));
+        if (res.error) setError(t(translateAuthError(res.error)));
         else setMagicSent(true);
       }
     } finally {
@@ -53,7 +55,7 @@ export function AuthScreen() {
           <BrandMark size={44} />
           <div>
             <h1 class="auth-title">Anjom</h1>
-            <p class="auth-sub">Командный планировщик съёмок</p>
+            <p class="auth-sub">{t('Командный планировщик съёмок')}</p>
           </div>
         </div>
 
@@ -68,7 +70,7 @@ export function AuthScreen() {
               setError('');
             }}
           >
-            Логин и пароль
+            {t('Логин и пароль')}
           </button>
           <button
             type="button"
@@ -80,7 +82,7 @@ export function AuthScreen() {
               setError('');
             }}
           >
-            Ссылка на почту
+            {t('Ссылка на почту')}
           </button>
         </div>
 
@@ -103,7 +105,7 @@ export function AuthScreen() {
 
           {mode === 'password' && (
             <div class="field-box">
-              <label for="auth-password">Пароль</label>
+              <label for="auth-password">{t('Пароль')}</label>
               <div class="password-wrap">
                 <input
                   id="auth-password"
@@ -122,7 +124,7 @@ export function AuthScreen() {
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
                 >
-                  {showPassword ? 'Скрыть' : 'Показать'}
+                  {showPassword ? t('Скрыть') : t('Показать')}
                 </button>
               </div>
             </div>
@@ -137,46 +139,50 @@ export function AuthScreen() {
 
           <button type="submit" class="btn btn-primary btn-lg" disabled={loading}>
             {loading
-              ? 'Входим…'
+              ? t('Вход…')
               : mode === 'password'
-              ? 'Войти в команду'
-              : 'Отправить ссылку'}
+              ? t('Войти в команду')
+              : t('Отправить ссылку')}
           </button>
         </form>
 
         <p class="auth-footnote">
-          Публичная регистрация отключена — доступ выдаёт администратор команды.
+          {t('Публичная регистрация отключена — доступ выдаёт администратор команды.')}
         </p>
       </div>
+      <LanguageFooter />
     </main>
   );
 }
 
 export function PendingApprovalScreen() {
   const { currentProfile, signOut, refreshFromRemote } = useApp();
+  const { t } = useI18n();
   return (
     <main class="auth-page">
       <div class="auth-card">
         <div class="auth-brand">
           <BrandMark size={44} />
           <div>
-            <h1 class="auth-title">Ожидает доступа</h1>
+            <h1 class="auth-title">{t('Ожидает доступа')}</h1>
             <p class="auth-sub">{currentProfile?.email}</p>
           </div>
         </div>
         <p class="meta-muted">
-          Аккаунт создан, но администратор команды ещё не выдал вам роль. Как только это произойдёт,
-          расписание откроется автоматически.
+          {t(
+            'Аккаунт создан, но администратор команды ещё не выдал вам роль. Как только это произойдёт, расписание откроется автоматически.'
+          )}
         </p>
         <div class="settings-row-actions">
           <button type="button" class="btn btn-primary" onClick={() => refreshFromRemote()}>
-            Проверить снова
+            {t('Проверить снова')}
           </button>
           <button type="button" class="btn btn-ghost" onClick={signOut}>
-            Выйти
+            {t('Выйти')}
           </button>
         </div>
       </div>
+      <LanguageFooter />
     </main>
   );
 }

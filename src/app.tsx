@@ -5,6 +5,7 @@ import { getDushanbeParts } from './lib/time';
 import { AdManagerView } from './components/AdManagerView';
 import { AuthScreen, PendingApprovalScreen } from './components/AuthModal';
 import { BrandMark } from './components/BrandMark';
+import { I18nProvider, LanguageFooter, useI18n } from './lib/i18n';
 import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
 import { DirectoriesModal } from './components/DirectoriesModal';
@@ -42,6 +43,7 @@ function AppShell() {
   } = useApp();
 
   const isDesktop = useIsDesktop();
+  const { t } = useI18n();
 
   const [mobileTab, setMobileTab] = useState<'home' | 'calendar'>('home');
   const [selectedDate, setSelectedDate] = useState<string | null>(() => getDushanbeParts(now).dateStr);
@@ -148,15 +150,15 @@ function AppShell() {
       {viewOverride && (
         <div class="preview-mode-bar">
           <span>
-            Режим предпросмотра:{' '}
-            <strong>{VIEW_LABELS[viewOverride]}</strong>
+            {t('Режим предпросмотра:')}{' '}
+            <strong>{t(VIEW_LABELS[viewOverride])}</strong>
           </span>
           <button
             type="button"
             class="btn btn-sm btn-secondary"
             onClick={() => setViewOverride(null)}
           >
-            Вернуться в Админ
+            {t('Вернуться в Админ')}
           </button>
         </div>
       )}
@@ -177,7 +179,7 @@ function AppShell() {
             </span>
           </button>
 
-          {activeViewMode !== 'admin' && <span class="status-banner">{VIEW_LABELS[activeViewMode]}</span>}
+          {activeViewMode !== 'admin' && <span class="status-banner">{t(VIEW_LABELS[activeViewMode])}</span>}
 
           {!isOnline && (
             <span class="status-banner is-offline" title="Работает локальный кэш">
@@ -316,6 +318,8 @@ function AppShell() {
         </main>
       )}
 
+      <LanguageFooter />
+
       {activeViewMode !== 'ad_manager' && (
         <div class="mobile-only-dialog">
           {!isDesktop && (
@@ -417,8 +421,10 @@ function useIsDesktop(): boolean {
 
 export function App() {
   return (
-    <AppProvider>
-      <AppShell />
-    </AppProvider>
+    <I18nProvider>
+      <AppProvider>
+        <AppShell />
+      </AppProvider>
+    </I18nProvider>
   );
 }

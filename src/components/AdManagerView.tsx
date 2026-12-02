@@ -4,7 +4,7 @@ import { parseWithClaudeFallback } from '../lib/llmParser';
 import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
-import { formatRussianDate } from '../lib/time';
+import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
 import { uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
 import { SummaryInput } from './SummaryInput';
@@ -20,6 +20,7 @@ export function AdManagerView() {
     isDemoMode,
     updateShoot,
   } = useApp();
+  const { lang, t } = useI18n();
 
   const [rawText, setRawText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +101,7 @@ export function AdManagerView() {
             class="btn btn-sm btn-secondary"
             onClick={() => markNotificationRead(n.id)}
           >
-            Ок
+            {t('Ок')}
           </button>
         </div>
       ))}
@@ -108,12 +109,12 @@ export function AdManagerView() {
       <div class="ad-manager-card">
         {sentShoot ? (
           <div class="ad-done-box">
-            <div class="empty-hero-badge">✓ Отправлено</div>
-            <h2 class="empty-hero-title">Заявка отправлена админу</h2>
+            <div class="empty-hero-badge">✓ {t('Отправлено')}</div>
+            <h2 class="empty-hero-title">{t('Заявка отправлена админу')}</h2>
             <p class="empty-hero-text">
               {sentShoot.topic}
-              {sentShoot.language ? ` · ${sentShoot.language}` : ''}
-              {sentShoot.date ? ` · ${formatRussianDate(sentShoot.date, { withYear: true })}` : ''}
+              {sentShoot.language ? ` · ${shootLanguageLabel(sentShoot.language, lang)}` : ''}
+              {sentShoot.date ? ` · ${formatDayDate(sentShoot.date, lang)}` : ''}
               {sentShoot.attachments.length ? ` · 📎 ${sentShoot.attachments.length}` : ''}
             </p>
             <button
@@ -121,13 +122,13 @@ export function AdManagerView() {
               class="btn btn-primary btn-lg"
               onClick={() => setSentShoot(null)}
             >
-              Новая заявка
+              {t('Новая заявка')}
             </button>
           </div>
         ) : (
           <form class="parse-input-step" onSubmit={handleSubmit}>
             <div class="ad-card-head">
-              <h1 class="ad-card-title">Заявка на съёмки</h1>
+              <h1 class="ad-card-title">{t('Заявка на съёмки')}</h1>
             </div>
 
             <SummaryInput
@@ -136,7 +137,11 @@ export function AdManagerView() {
               onInput={setRawText}
               withOperator={false}
               textareaClass="ad-summary-textarea"
-              placeholder={'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:'}
+              placeholder={
+                lang === 'tg'
+                  ? 'Формат:\nФармоишгар:\nМавзӯъ:\nМуаллиф:\nЗабон:\nСуроға:\nСана:\nВақт:\nТамос:'
+                  : 'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:'
+              }
               autoFocus
             />
 
@@ -149,7 +154,7 @@ export function AdManagerView() {
               class="btn btn-primary btn-lg"
               disabled={!rawText.trim() || submitting}
             >
-              {submitting ? (files.length ? 'Загружаем файлы…' : 'Отправляем…') : 'Отправить'}
+              {submitting ? t(files.length ? 'Загружаем файлы…' : 'Отправляем…') : t('Отправить')}
             </button>
           </form>
         )}
@@ -157,12 +162,12 @@ export function AdManagerView() {
 
       {myOrders.length > 0 && (
         <details class="ad-history-details">
-          <summary>Мои заявки ({myOrders.length})</summary>
+          <summary>{t('Мои заявки')} ({myOrders.length})</summary>
           <div class="day-shoots-list" style={{ marginTop: '10px' }}>
             {myOrders.map((s) => {
               const r = resolveShootEntities(s, data);
               const st = getStatusMeta(s.status);
-              const statusLabel = s.status === 'draft' ? 'Ожидает принятия' : st.label;
+              const stLabel = s.status === 'draft' ? t('Ждёт подтверждения') : statusLabel(s.status, lang);
               return (
                 <div key={s.id} class="shoot-row-card" style={{ cursor: 'default' }}>
                   <div class="shoot-row-time">
@@ -172,9 +177,9 @@ export function AdManagerView() {
                   <div class="shoot-row-main">
                     <div class="shoot-row-title">{s.topic}</div>
                     <div class="shoot-row-sub">
-                      {formatRussianDate(s.date, { withYear: false })}
-                      {s.language ? ` · ${s.language}` : ''} · {r.client?.name || 'Без заказчика'} ·{' '}
-                      <strong>{statusLabel}</strong>
+                      {formatDayDate(s.date, lang)}
+                      {s.language ? ` · ${shootLanguageLabel(s.language, lang)}` : ''}
+                      {r.client?.name ? ` · ${r.client.name}` : ''} · <strong>{stLabel}</strong>
                     </div>
                     {s.attachments.length > 0 && <AttachmentList attachments={s.attachments} compact />}
                   </div>
@@ -183,12 +188,12 @@ export function AdManagerView() {
                       type="button"
                       class="btn btn-sm btn-danger-ghost"
                       onClick={() => {
-                        if (window.confirm(`Отменить заявку «${s.topic}»?`)) {
+                        if (window.confirm(`${t('Отменить')}: «${s.topic}»?`)) {
                           updateShoot(s.id, { status: 'cancelled' }, 'cancelled');
                         }
                       }}
                     >
-                      Отменить
+                      {t('Отменить')}
                     </button>
                   )}
                 </div>

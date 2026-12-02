@@ -10,6 +10,8 @@ const corsHeaders = {
 };
 
 interface ParseRequest {
+  mode?: 'parse' | 'translate';
+  texts?: string[];
   rawText: string;
   referenceDate: string; // YYYY-MM-DD in Asia/Dushanbe
   existingFormats?: string[];
@@ -42,6 +44,72 @@ const SYSTEM_PROMPT = `Ты парсер текстовых саммари ви�
 - Ориентир в скобках отделяй от адреса в поле landmark.
 - Ничего не выдумывай: если поля нет в тексте, оставь "" (или null для date, [] для массивов).`;
 
+const TRANSLATE_PROMPT = `Ты переводчик для съёмочной группы в Таджикистане. Переведи каждую строку с русского на таджикский язык (кириллица, с буквами ғ ӣ қ ӯ ҳ ҷ).
+Пиши очень простыми, короткими и понятными словами — читатели могут плохо читать.
+Имена людей, названия компаний и брендов, адреса улиц, номера телефонов и цифры НЕ переводи — оставь как есть.
+Если строка уже на таджикском — верни её без изменений.
+Верни СТРОГО JSON-массив строк той же длины и в том же порядке, без пояснений.`;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+
+/** Запрос к Claude с перебором моделей: если модель снята с поддержки (404), пробуем следующую. */
+async function callClaude(apiKey: string, system: string, user: string, maxTokens: number): Promise<string> {
+  const models = [
+    Deno.env.get('ANTHROPIC_MODEL'),
+    'claude-haiku-5-5',
+    'claude-sonnet-5-5',
+    'claude-haiku-4-5',
+  ].filter((m, i, arr): m is string => Boolean(m) && arr.indexOf(m) === i);
+
+  let lastStatus = 0;
+  let lastBody = '';
+  for (const model of models) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        temperature: 0,
+        system,
+        messages: [{ role: 'user', content: user }],
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data?.content?.[0]?.text ?? '';
+    }
+    lastStatus = res.status;
+    lastBody = await res.text();
+    console.error('Claude API error', model, lastStatus, lastBody);
+    if (!(lastStatus === 404 || (/not_found|model/i.test(lastBody) && lastStatus === 400))) break;
+  }
+
+  const reason =
+    lastStatus === 401
+      ? 'неверный ANTHROPIC_API_KEY'
+      : lastStatus === 403
+      ? 'у ключа нет доступа к модели'
+      : lastStatus === 429
+      ? 'превышен лимит запросов, попробуйте через минуту'
+      : /credit|balance|billing/i.test(lastBody)
+      ? 'на балансе Claude API закончились средства'
+      : lastStatus === 404
+      ? 'модель недоступна'
+      : lastStatus >= 500
+      ? 'сервис Anthropic временно недоступен'
+      : `код ${lastStatus}`;
+  throw new Error(`Claude API: ${reason}`);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -70,20 +138,33 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Разбор через платный API — только для участников команды, которые создают заявки
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', userRes.user.id)
       .maybeSingle();
-    if (!profile || !['admin', 'ad_manager', 'manager'].includes(profile.role)) {
-      return new Response(JSON.stringify({ error: 'Недостаточно прав' }), {
-        status: 403,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const body = (await req.json()) as ParseRequest;
+
+    // Перевод содержимого заявок на таджикский — для всей команды
+    if (body.mode === 'translate') {
+      const team = ['admin', 'ad_manager', 'manager', 'operator', 'author', 'member'];
+      if (!profile || !team.includes(profile.role)) return json({ error: 'Недостаточно прав' }, 403);
+      const texts = Array.isArray(body.texts) ? body.texts.slice(0, 30).map((x) => String(x).slice(0, 1000)) : [];
+      if (texts.length === 0) return json({ translations: [] });
+      const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+      if (!apiKey) return json({ error: 'На сервере не настроен ANTHROPIC_API_KEY' }, 503);
+      const out = await callClaude(apiKey, TRANSLATE_PROMPT, JSON.stringify(texts), 2000);
+      const match = out.match(/\[[\s\S]*\]/);
+      const arr = match ? (JSON.parse(match[0]) as unknown[]) : [];
+      if (!Array.isArray(arr) || arr.length !== texts.length) throw new Error('Перевод вернулся в неверном формате');
+      return json({ translations: arr.map((x, i) => (typeof x === 'string' && x.trim() ? x : texts[i])) });
     }
 
-    const body = (await req.json()) as ParseRequest;
+    // Разбор через платный API — только для участников команды, которые создают заявки
+    if (!profile || !['admin', 'ad_manager', 'manager'].includes(profile.role)) {
+      return json({ error: 'Недостаточно прав' }, 403);
+    }
+
     const rawText = String(body.rawText ?? '').trim();
     if (rawText.length > 6000) {
       return new Response(JSON.stringify({ error: 'Слишком длинный текст (максимум 6000 символов)' }), {
@@ -122,63 +203,7 @@ Deno.serve(async (req) => {
     let provider = 'claude';
 
     if (anthropicKey) {
-      // Для извлечения полей хватает быстрой и дешёвой модели. Если модель из секрета ANTHROPIC_MODEL
-      // снята с поддержки (404), пробуем следующие из списка — разбор не ломается при обновлении моделей.
-      const models = [
-        Deno.env.get('ANTHROPIC_MODEL'),
-        'claude-haiku-5-5',
-        'claude-sonnet-5-5',
-        'claude-haiku-4-5',
-      ].filter((m, i, arr): m is string => Boolean(m) && arr.indexOf(m) === i);
-
-      let claudeRes: Response | null = null;
-      let lastStatus = 0;
-      let lastBody = '';
-      for (const model of models) {
-        claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'x-api-key': anthropicKey,
-            'anthropic-version': '2023-06-01',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: 1200,
-            temperature: 0,
-            system: SYSTEM_PROMPT,
-            messages: [{ role: 'user', content: userPrompt }],
-          }),
-        });
-        if (claudeRes.ok) break;
-        lastStatus = claudeRes.status;
-        lastBody = await claudeRes.text();
-        console.error('Claude API error', model, lastStatus, lastBody);
-        // Пробуем следующую модель только если эта не найдена
-        if (!(lastStatus === 404 || /not_found|model/i.test(lastBody) && lastStatus === 400)) break;
-        claudeRes = null;
-      }
-
-      if (!claudeRes || !claudeRes.ok) {
-        const reason =
-          lastStatus === 401
-            ? 'неверный ANTHROPIC_API_KEY'
-            : lastStatus === 403
-            ? 'у ключа нет доступа к модели'
-            : lastStatus === 429
-            ? 'превышен лимит запросов, попробуйте через минуту'
-            : /credit|balance|billing/i.test(lastBody)
-            ? 'на балансе Claude API закончились средства'
-            : lastStatus === 404
-            ? 'модель недоступна'
-            : lastStatus >= 500
-            ? 'сервис Anthropic временно недоступен'
-            : `код ${lastStatus}`;
-        throw new Error(`Claude API: ${reason}`);
-      }
-
-      const claudeJson = await claudeRes.json();
-      jsonText = claudeJson?.content?.[0]?.text ?? '';
+      jsonText = await callClaude(anthropicKey, SYSTEM_PROMPT, userPrompt, 1200);
     } else if (ollamaUrl) {
       provider = 'ollama';
       const model = Deno.env.get('OLLAMA_MODEL') || 'qwen2.5:7b';

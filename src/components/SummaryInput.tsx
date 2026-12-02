@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { addDaysToDateStr, getDushanbeParts } from '../lib/time';
+import { useI18n, type Lang } from '../lib/i18n';
 
 interface SummaryInputProps {
   id: string;
@@ -14,9 +15,23 @@ interface SummaryInputProps {
   toolbarExtra?: preact.ComponentChildren;
 }
 
-export function buildExampleSummary(withOperator: boolean): string {
+export function buildExampleSummary(withOperator: boolean, lang: Lang = 'ru'): string {
   const tomorrow = addDaysToDateStr(getDushanbeParts().dateStr, 1);
   const [, m, d] = tomorrow.split('-');
+  if (lang === 'tg') {
+    return [
+      'Формат: Дежурный по городу',
+      'Фармоишгар: ЗетМобайл',
+      'Мавзӯъ: Аксияи «Чархи иқбол»',
+      'Муаллиф: Субхон Джалилов',
+      ...(withOperator ? ['Оператор: Фарход Каримов'] : []),
+      'Забон: Тоҷикӣ',
+      'Суроға: Айнӣ, 50/2, БЦ Созидание (ориентир Ёрии таъҷилӣ)',
+      `Сана: ${Number(d)}.${m}`,
+      'Вақт: 14:30',
+      'Тамос: 444448888 - Азиза пиар-менеҷер',
+    ].join('\n');
+  }
   return [
     'Формат: Дежурный по городу',
     'Заказчик: ЗетМобайл',
@@ -49,7 +64,8 @@ export function SummaryInput({
 }: SummaryInputProps) {
   const [tab, setTab] = useState<'write' | 'example'>('write');
   const [copied, setCopied] = useState(false);
-  const example = buildExampleSummary(withOperator);
+  const { lang, t } = useI18n();
+  const example = buildExampleSummary(withOperator, lang);
 
   const copyExample = async () => {
     try {
@@ -80,7 +96,7 @@ export function SummaryInput({
             class={`seg-btn ${tab === 'write' ? 'is-active' : ''}`}
             onClick={() => setTab('write')}
           >
-            ✏️ Заполнить
+            ✏️ {t('Заполнить')}
           </button>
           <button
             type="button"
@@ -89,7 +105,7 @@ export function SummaryInput({
             class={`seg-btn ${tab === 'example' ? 'is-active' : ''}`}
             onClick={() => setTab('example')}
           >
-            👀 Пример
+            👀 {t('Пример')}
           </button>
         </div>
         {tab === 'write' && toolbarExtra}
@@ -117,15 +133,16 @@ export function SummaryInput({
           </pre>
           <div class="summary-example-actions">
             <button type="button" class="btn btn-sm btn-secondary" onClick={copyExample}>
-              {copied ? '✓ Скопировано' : '📋 Копировать пример'}
+              {copied ? `✓ ${t('Скопировано')}` : `📋 ${t('Копировать пример')}`}
             </button>
             <button type="button" class="btn btn-sm btn-primary" onClick={() => setTab('write')}>
-              ← Вернуться и заполнить
+              ← {t('Вернуться и заполнить')}
             </button>
           </div>
           <p class="meta-muted summary-example-note">
-            Строки можно писать в любом порядке и без меток — Anjom разберёт сам. Ваш текст во вкладке
-            «Заполнить» сохранён.
+            {t(
+              'Строки можно писать в любом порядке и без меток — Anjom разберёт сам. Ваш текст во вкладке «Заполнить» сохранён.'
+            )}
           </p>
         </div>
       )}

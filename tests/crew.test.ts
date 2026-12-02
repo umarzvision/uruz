@@ -64,3 +64,20 @@ describe('validateAttachmentFiles', () => {
     expect(validateAttachmentFiles([file('a.pdf', 10)], 10, false)).toMatch(/не больше/);
   });
 });
+
+describe('Таджикский пример и даты', () => {
+  it('таджикский пример разбирается', async () => {
+    const { formatDayDate, statusLabel } = await import('../src/lib/i18n');
+    const res = parseShootSummary(buildExampleSummary(true, 'tg'), {
+      dictionaries: { formats: SEED.formats, clients: SEED.clients, people: SEED.people, contacts: SEED.contacts },
+    });
+    expect(res.client).toBe('ЗетМобайл');
+    expect(res.hosts).toContain('Субхон Джалилов');
+    expect(res.timeStart).toBe('14:30');
+    expect(res.address).toMatch(/Айнӣ/);
+    expect(res.contactPhone).toMatch(/^\+992/);
+    expect(formatDayDate('2026-12-07', 'ru')).toBe('7 декабря (Пн)');
+    expect(formatDayDate('2026-12-07', 'tg')).toBe('7 декабр (Дш)');
+    expect(statusLabel('today', 'tg', true)).toBe('Дар роҳ');
+  });
+});

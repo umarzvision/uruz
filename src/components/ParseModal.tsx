@@ -14,7 +14,9 @@ import { parseWithClaudeFallback } from '../lib/llmParser';
 import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { normalizeTjPhone } from '../lib/phone';
 import { useApp } from '../lib/store';
-import { SummaryInput } from './SummaryInput';
+import { SummaryInput, applyTemplateLabels } from './SummaryInput';
+
+const PARSE_PLACEHOLDER = 'Формат:\nЗаказчик:\nТема:\nАвтор:\nОператор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:';
 import { Dialog } from './Dialog';
 
 interface ParseModalProps {
@@ -43,7 +45,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
   const runParse = (text: string) => {
     setLlmError('');
     try {
-      const parsed = parseShootSummary(text, {
+      const parsed = parseShootSummary(applyTemplateLabels(text, PARSE_PLACEHOLDER), {
         referenceNow: now,
         dictionaries: {
           formats: data.formats,
@@ -248,7 +250,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             id="summary-textarea"
             value={rawText}
             onInput={setRawText}
-            placeholder={'Формат: ...\nЗаказчик: ...\nТема: ...\nАвтор: ...\nОператор: ...\nЯзык: ...\nАдрес: ...\nДата: ...\nВремя: ...\nКонтакт: ...'}
+            placeholder={PARSE_PLACEHOLDER}
             autoFocus
             toolbarExtra={
               <button type="button" class="btn btn-sm btn-ghost" onClick={handlePasteClipboard}>

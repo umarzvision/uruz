@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { addDaysToDateStr, getDushanbeParts } from '../lib/time';
 import { useI18n, type Lang } from '../lib/i18n';
 
@@ -13,6 +13,54 @@ interface SummaryInputProps {
   autoFocus?: boolean;
   textareaClass?: string;
   toolbarExtra?: preact.ComponentChildren;
+}
+
+/**
+ * Слой подсказок под полем: набранные строки — прозрачной копией (чтобы совпали переносы),
+ * пустые строки и ещё не начатые — полупрозрачной подсказкой своей строки.
+ */
+function renderGhost(value: string, placeholder: string) {
+  const hints = placeholder.split('\n');
+  const lines = value.split('\n');
+  const total = Math.max(lines.length, hints.length);
+  const out = [];
+  for (let i = 0; i < total; i++) {
+    const line = i < lines.length ? lines[i] : '';
+    if (line.trim()) {
+      out.push(
+        <span key={i} class="ghost-typed">
+          {line}
+        </span>
+      );
+    } else {
+      out.push(
+        <span key={i} class="ghost-hint">
+          {line}
+          {hints[i] ?? ''}
+        </span>
+      );
+    }
+    if (i < total - 1) out.push('\n');
+  }
+  // Пробел в конце, чтобы последняя пустая строка тоже имела высоту
+  out.push(' ');
+  return out;
+}
+
+/**
+ * Если человек заполнял по подсказкам и писал только значения без меток («Интервью»),
+ * подставляем метку из подсказки этой строки («Формат: Интервью»), чтобы разбор понял поле.
+ */
+export function applyTemplateLabels(text: string, placeholder: string): string {
+  const hints = placeholder.split('\n').map((h) => h.trim()).filter(Boolean);
+  const lines = text.split('\n');
+  const labelRe = /^\s*[A-Za-zА-Яа-яЁёҒғӢӣҚқӮӯҲҳҶҷ][^:\d]{0,30}:/;
+  if (lines.length > hints.length + 1) return text;
+  const labeled = lines.filter((l) => labelRe.test(l)).length;
+  if (labeled >= Math.max(2, Math.ceil(lines.filter((l) => l.trim()).length / 2))) return text;
+  return lines
+    .map((line, i) => (line.trim() && !labelRe.test(line) && hints[i] ? `${hints[i]} ${line.trim()}` : line))
+    .join('\n');
 }
 
 export function buildExampleSummary(withOperator: boolean, lang: Lang = 'ru'): string {
@@ -64,6 +112,7 @@ export function SummaryInput({
 }: SummaryInputProps) {
   const [tab, setTab] = useState<'write' | 'example'>('write');
   const [copied, setCopied] = useState(false);
+  const ghostRef = useRef<HTMLDivElement>(null);
   const { lang, t } = useI18n();
   const example = buildExampleSummary(withOperator, lang);
 
@@ -116,15 +165,24 @@ export function SummaryInput({
           <label class="visually-hidden" for={id}>
             Текст саммари
           </label>
-          <textarea
-            id={id}
-            class={`summary-textarea ${textareaClass}`}
-            rows={rows}
-            value={value}
-            onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-          />
+          <div class="ghost-field">
+            {/* Подсказки по строкам: исчезает только та, в строке которой уже есть текст */}
+            <div ref={ghostRef} class={`summary-textarea ghost-overlay ${textareaClass}`} aria-hidden="true">
+              {renderGhost(value, placeholder)}
+            </div>
+            <textarea
+              id={id}
+              class={`summary-textarea ghost-input ${textareaClass}`}
+              rows={rows}
+              value={value}
+              onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
+              onScroll={(e) => {
+                if (ghostRef.current) ghostRef.current.scrollTop = (e.target as HTMLTextAreaElement).scrollTop;
+              }}
+              aria-description={placeholder.replace(/\n/g, ', ')}
+              autoFocus={autoFocus}
+            />
+          </div>
         </>
       ) : (
         <div class="summary-example" role="tabpanel">

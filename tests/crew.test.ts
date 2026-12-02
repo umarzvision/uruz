@@ -92,3 +92,16 @@ describe('Логины без почты', () => {
     expect(displayLogin('mahmadnazar@team.anjom.app')).toBe('mahmadnazar');
   });
 });
+
+describe('Построчные подсказки', () => {
+  it('подставляет метки к значениям без меток', async () => {
+    const { applyTemplateLabels } = await import('../src/components/SummaryInput');
+    const ph = 'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:';
+    expect(applyTemplateLabels('Интервью\nАлиф\nКредиты', ph)).toBe('Формат: Интервью\nЗаказчик: Алиф\nТема: Кредиты');
+    expect(applyTemplateLabels('Формат: Интервью\nАлиф\n\nДжалилов\n\n\n12.12\n14:30', ph)).toBe(
+      'Формат: Интервью\nЗаказчик: Алиф\n\nАвтор: Джалилов\n\n\nДата: 12.12\nВремя: 14:30'
+    );
+    const labeled = 'Формат: А\nЗаказчик: Б\nТема: В';
+    expect(applyTemplateLabels(labeled, ph)).toBe(labeled);
+  });
+});

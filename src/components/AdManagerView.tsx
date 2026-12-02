@@ -7,7 +7,7 @@ import { useApp } from '../lib/store';
 import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
 import { uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
-import { SummaryInput } from './SummaryInput';
+import { SummaryInput, applyTemplateLabels } from './SummaryInput';
 
 export function AdManagerView() {
   const {
@@ -21,6 +21,10 @@ export function AdManagerView() {
     updateShoot,
   } = useApp();
   const { lang, t } = useI18n();
+  const summaryPlaceholder =
+    lang === 'tg'
+      ? 'Формат:\nФармоишгар:\nМавзӯъ:\nМуаллиф:\nЗабон:\nСуроға:\nСана:\nВақт:\nТамос:'
+      : 'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:';
 
   const [rawText, setRawText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -58,7 +62,10 @@ export function AdManagerView() {
         people: data.people,
         contacts: data.contacts,
       };
-      let draft = parseShootSummary(text, { referenceNow: now, dictionaries: dicts });
+      let draft = parseShootSummary(applyTemplateLabels(text, summaryPlaceholder), {
+        referenceNow: now,
+        dictionaries: dicts,
+      });
 
       // Silently refine with Claude AI if structured labels were missing and backend is available
       if (needsLlmFallback(draft) && !isDemoMode && navigator.onLine) {
@@ -137,11 +144,7 @@ export function AdManagerView() {
               onInput={setRawText}
               withOperator={false}
               textareaClass="ad-summary-textarea"
-              placeholder={
-                lang === 'tg'
-                  ? 'Формат:\nФармоишгар:\nМавзӯъ:\nМуаллиф:\nЗабон:\nСуроға:\nСана:\nВақт:\nТамос:'
-                  : 'Формат:\nЗаказчик:\nТема:\nАвтор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:'
-              }
+              placeholder={summaryPlaceholder}
               autoFocus
             />
 

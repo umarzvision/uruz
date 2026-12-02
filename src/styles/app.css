@@ -3247,3 +3247,12 @@ textarea {
   -webkit-box-orient: vertical;
   line-height: 1.2;
 }
+
+.crew-card .bento--topic {
+  padding-right: 0;
+}
+
+.crew-client {
+  font-size: 0.92rem;
+  color: var(--muted);
+}

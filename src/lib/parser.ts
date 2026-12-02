@@ -192,6 +192,12 @@ function resolveMonthFromWord(word: string): number | null {
   return null;
 }
 
+function pastDateWarning(raw: string, date: string, todayStr: string): string {
+  return date < todayStr
+    ? `Дата «${raw.trim()}» уже прошла — проверьте число`
+    : `Дата «${raw.trim()}» в этом году уже прошла — подставлен ${date.slice(0, 4)} год`;
+}
+
 function resolveNearestFutureDate(year: number | null, month: number, day: number, todayStr: string): {
   date: string;
   yearInferredPastWarning: boolean;
@@ -209,6 +215,12 @@ function resolveNearestFutureDate(year: number | null, month: number, day: numbe
   }
   const candidateThisYear = `${String(todayYear).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   if (candidateThisYear < todayStr) {
+    // Недавно прошедшая дата (до 60 дней) — почти всегда опечатка или заявка «задним числом»,
+    // а не съёмка через год: оставляем текущий год и помечаем для проверки.
+    const daysPast = (Date.parse(todayStr) - Date.parse(candidateThisYear)) / 86_400_000;
+    if (daysPast <= 60) {
+      return { date: candidateThisYear, yearInferredPastWarning: true };
+    }
     const nextYear = `${String(todayYear + 1).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     return { date: nextYear, yearInferredPastWarning: true };
   }
@@ -247,7 +259,7 @@ export function parseDateExpression(
       return {
         date: res.date,
         warning: res.yearInferredPastWarning
-          ? `Дата «${numMatch[0]}» в этом году уже прошла — подставлен ${res.date.slice(0, 4)} год`
+          ? pastDateWarning(numMatch[0], res.date, todayStr)
           : null,
         leftover: text.replace(numMatch[0], '').trim(),
       };
@@ -265,7 +277,7 @@ export function parseDateExpression(
       return {
         date: res.date,
         warning: res.yearInferredPastWarning
-          ? `Дата «${namedMatch[0]}» в этом году уже прошла — подставлен ${res.date.slice(0, 4)} год`
+          ? pastDateWarning(namedMatch[0], res.date, todayStr)
           : null,
         leftover: text.replace(new RegExp(escapeRegex(namedMatch[0]), 'i'), '').trim(),
       };

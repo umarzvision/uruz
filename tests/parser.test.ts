@@ -194,11 +194,15 @@ describe('parseShootSummary — умный парсер саммари', () => {
     expect(res2.date).toBe('2026-12-04');
   });
 
-  it('13. Если дата без года уже прошла в этом году — ставит следующий год с предупреждением', () => {
-    const res = parseShootSummary('Дата: 15.11\nВремя: 10:00', { referenceNow: REF_NOW });
-    expect(res.date).toBe('2027-11-15');
-    expect(res.dubiousFields).toContain('date');
-    expect(res.warnings.some((w) => w.includes('2027'))).toBe(true);
+  it('13. Недавно прошедшая дата остаётся в этом году с предупреждением, давняя — уходит на следующий год', () => {
+    const recent = parseShootSummary('Дата: 15.11\nВремя: 10:00', { referenceNow: REF_NOW });
+    expect(recent.date).toBe('2026-11-15');
+    expect(recent.dubiousFields).toContain('date');
+    expect(recent.warnings.some((w) => w.includes('уже прошла'))).toBe(true);
+
+    const far = parseShootSummary('Дата: 5.01\nВремя: 10:00', { referenceNow: REF_NOW });
+    expect(far.date).toBe('2027-01-05');
+    expect(far.warnings.some((w) => w.includes('2027'))).toBe(true);
   });
 
   it('14. Разбирает "завтра в 3" без двоеточия как завтра 15:00 с пометкой для проверки', () => {

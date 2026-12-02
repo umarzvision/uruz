@@ -217,12 +217,9 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
 
               {/* 3. Формат, тема и адрес */}
               <div class="bento bento--topic">
-                {(r.format || r.client) && (
-                  <span class="bento-format">
-                    {[r.format ? tr(r.format.name) : '', r.client?.name].filter(Boolean).join(' · ')}
-                  </span>
-                )}
+                {r.format && <span class="bento-format">{tr(r.format.name)}</span>}
                 <span class="bento-topic-text">{tr(hero.topic)}</span>
+                {r.client && <span class="crew-client">🏢 {r.client.name}</span>}
                 {hero.address && (
                   <span class="crew-address">
                     <span class="crew-address-icon" aria-hidden="true">
@@ -238,9 +235,6 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                     </span>
                   </span>
                 )}
-                <span class="bento-chevron" aria-hidden="true">
-                  ›
-                </span>
               </div>
 
               {/* 4. Действия: позвонить и адрес */}

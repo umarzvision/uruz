@@ -271,7 +271,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
                   disabled={!rawText.trim() || llmLoading}
                   onClick={() => runClaudeParse(rawText)}
                 >
-                  {llmLoading ? 'Claude…' : '✨ Claude AI'}
+                  {llmLoading ? 'Разбираем…' : '✨ Умный ввод'}
                 </button>
               )}
               <button
@@ -309,7 +309,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
                     disabled={llmLoading}
                     onClick={() => runClaudeParse(draft.rawText || rawText)}
                   >
-                    {llmLoading ? 'Запрашиваем Claude AI…' : '✨ Уточнить через Claude AI'}
+                    {llmLoading ? 'Умный ввод разбирает…' : '✨ Умный ввод'}
                   </button>
                 </div>
               )}

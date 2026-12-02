@@ -35,7 +35,7 @@ export async function parseWithClaudeFallback(
   if (!supabase) {
     return {
       draft: baseDraft,
-      error: 'Подключите Supabase и Edge Function parse-summary для разбора через Claude API',
+      error: 'Умный ввод работает только в командном режиме (нужен Supabase)',
     };
   }
 
@@ -72,7 +72,7 @@ export async function parseWithClaudeFallback(
       }
       return {
         draft: baseDraft,
-        error: `ИИ-разбор недоступен: ${message || error.message || 'ошибка сервера'}. Поля заполнены локальным разбором — проверьте их.`,
+        error: `Умный ввод недоступен: ${message || error.message || 'ошибка сервера'}. Поля заполнены локальным разбором — проверьте их.`,
       };
     }
 
@@ -149,7 +149,7 @@ export async function parseWithClaudeFallback(
       notes: (parsed.notes || baseDraft.notes || '').trim(),
       rawText,
       dubiousFields: [],
-      warnings: ['Распознано с помощью Claude AI — проверьте поля перед сохранением'],
+      warnings: ['Распознано умным вводом — проверьте поля перед сохранением'],
       usedFallback: true,
     };
 
@@ -161,7 +161,7 @@ export async function parseWithClaudeFallback(
   } catch (err) {
     return {
       draft: baseDraft,
-      error: err instanceof Error ? err.message : 'Не удалось связаться с Claude API',
+      error: err instanceof Error ? err.message : 'Умный ввод: нет связи с сервером',
     };
   }
 }

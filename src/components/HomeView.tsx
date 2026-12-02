@@ -1,9 +1,9 @@
-import { IMPORTANCE_META, PRIORITY_META, type Shoot } from '../types/domain';
-import { buildMapUrl } from '../lib/maps';
-import { buildTelHref } from '../lib/phone';
-import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
+import { type Shoot } from '../types/domain';
+import { getStatusMeta } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
-import { formatCountdown, formatRussianDate, getDushanbeParts, getWeekBounds } from '../lib/time';
+import { TaskCard } from './TaskCard';
+import { AcknowledgementsBlock } from './ShootDetailsModal';
+import { getWeekBounds } from '../lib/time';
 import { getActualShoots } from '../lib/upcoming';
 
 interface HomeViewProps {
@@ -22,13 +22,11 @@ export function HomeView({
   const {
     data,
     now,
-    mapProvider,
     updateShoot,
     acceptShootOrder,
     canEditShoots,
     canManageTeam,
   } = useApp();
-  const todayStr = getDushanbeParts(now).dateStr;
   const weekBounds = getWeekBounds(now);
 
   const pendingOrders = canManageTeam
@@ -75,17 +73,7 @@ export function HomeView({
       </section>
     );
   }
-
-  const resolved = resolveShootEntities(nextShoot, data);
   const status = getStatusMeta(nextShoot.status);
-  const countdown = formatCountdown(nextShoot.date, nextShoot.time_start, now);
-  const prio = PRIORITY_META[nextShoot.priority];
-  const imp = IMPORTANCE_META[nextShoot.importance];
-  const telHref = resolved.contact?.phone ? buildTelHref(resolved.contact.phone) : '';
-  const mapHref = nextShoot.address
-    ? buildMapUrl(nextShoot.address, nextShoot.landmark, mapProvider)
-    : '';
-  const isToday = nextShoot.date === todayStr;
 
   return (
     <section class="home-section" aria-label="Ближайшая съёмка">
@@ -112,172 +100,20 @@ export function HomeView({
         </div>
       )}
 
-      <div class="hero-kicker-row">
-        <span class="hero-kicker">{isToday ? 'Ближайшая съёмка' : 'Следующая съёмка'}</span>
-        <span class={`countdown-pill ${countdown.isLive ? 'is-live' : ''}`}>{countdown.label}</span>
-      </div>
-
-      <article
-        class="hero-card"
-        onClick={() => onOpenShoot(nextShoot)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpenShoot(nextShoot);
-          }
-        }}
-      >
-        <div class="hero-card-top">
-          <div class="hero-badges">
-            {resolved.format && (
-              <span
-                class="format-pill"
-                style={{ '--pill-color': resolved.format.color } as Record<string, string>}
-              >
-                {resolved.format.name}
-              </span>
-            )}
-            <span
-              class="status-pill"
-              style={{ '--pill-color': status.color } as Record<string, string>}
-            >
-              <span class="status-dot" />
-              {status.label}
-            </span>
-          </div>
-
-          <div class="matrix-indicators" title={`Приоритет: ${prio.label} · Важность: ${imp.label}`}>
-            {nextShoot.priority !== 'normal' && (
-              <span
-                class="matrix-dot"
-                style={{ backgroundColor: prio.color }}
-                aria-label={`Приоритет: ${prio.label}`}
-              />
-            )}
-            {imp.star && (
-              <span class="vip-star" aria-label="Ключевой заказчик">
-                ★
-              </span>
-            )}
-            {nextShoot.importance === 'important' && (
-              <span class="importance-tag">Важная</span>
-            )}
-          </div>
-        </div>
-
-        <h1 class="hero-topic">{nextShoot.topic}</h1>
-        {resolved.client && <p class="hero-client">{resolved.client.name}</p>}
-
-        <div class="hero-meta-grid">
-          <div class="hero-meta-row">
-            <span class="meta-icon" aria-hidden="true">🕒</span>
-            <span>
-              <strong>{formatRussianDate(nextShoot.date, { withWeekday: true })}</strong>
-              {nextShoot.time_start ? ` · ${nextShoot.time_start}` : ''}
-              {nextShoot.time_end ? `–${nextShoot.time_end}` : ''}
-            </span>
-          </div>
-
-          {nextShoot.address && (
-            <div class="hero-meta-row">
-              <span class="meta-icon" aria-hidden="true">📍</span>
-              <span>
-                {nextShoot.address}
-                {nextShoot.landmark && <span class="meta-muted"> ({nextShoot.landmark})</span>}
-              </span>
-            </div>
-          )}
-
-          {resolved.hosts.length > 0 && (
-            <div class="hero-meta-row">
-              <span class="meta-icon" aria-hidden="true">✍️</span>
-              <span>
-                <span class="meta-muted">Автор: </span>
-                {resolved.hosts.map((h) => h.full_name).join(', ')}
-              </span>
-            </div>
-          )}
-
-          {resolved.operators.length > 0 && (
-            <div class="hero-meta-row">
-              <span class="meta-icon" aria-hidden="true">🎥</span>
-              <span>
-                <span class="meta-muted">Оператор: </span>
-                {resolved.operators.map((o) => o.full_name).join(', ')}
-              </span>
-            </div>
-          )}
-
-          {nextShoot.language && (
-            <div class="hero-meta-row">
-              <span class="meta-icon" aria-hidden="true">🗣</span>
-              <span>
-                <span class="meta-muted">Язык: </span>
-                {nextShoot.language}
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div class="hero-quick-actions" onClick={(e) => e.stopPropagation()}>
-          {telHref ? (
-            <a
-              href={telHref}
-              class="quick-action-btn"
-              aria-label={`Позвонить ${resolved.contact?.name || 'контакту'}`}
-              onClick={() => triggerHaptic(10)}
-            >
-              <span class="qa-icon" aria-hidden="true">📞</span>
-              <span class="qa-label">{resolved.contact?.name || 'Контакт'}</span>
-            </a>
-          ) : (
-            <button
-              type="button"
-              class="quick-action-btn"
-              onClick={() => onOpenShoot(nextShoot)}
-              aria-label="Открыть контакт"
-            >
-              <span class="qa-icon" aria-hidden="true">📞</span>
-              <span class="qa-label">Контакт</span>
-            </button>
-          )}
-
-          {mapHref ? (
-            <a
-              href={mapHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="quick-action-btn"
-              aria-label="Открыть маршрут на карте"
-              onClick={() => triggerHaptic(10)}
-            >
-              <span class="qa-icon" aria-hidden="true">🗺</span>
-              <span class="qa-label">Маршрут</span>
-            </a>
-          ) : (
-            <button
-              type="button"
-              class="quick-action-btn"
-              onClick={() => onOpenShoot(nextShoot)}
-            >
-              <span class="qa-icon" aria-hidden="true">🗺</span>
-              <span class="qa-label">Адрес</span>
-            </button>
-          )}
-
+      <TaskCard shoot={nextShoot} kind="admin" onOpen={onOpenShoot}>
+        <div class="admin-card-footer" onClick={(e) => e.stopPropagation()}>
+          <AcknowledgementsBlock shoot={nextShoot} />
           <button
             type="button"
-            class="quick-action-btn quick-action-btn--accent"
+            class="btn btn-sm btn-secondary admin-status-btn"
             onClick={(e) => handleQuickAdvanceStatus(e, nextShoot)}
-            aria-label="Переключить статус съёмки"
+            title="Перевести на следующий этап"
           >
-            <span class="qa-icon" aria-hidden="true">✓</span>
-            <span class="qa-label">Статус</span>
+            <span class="status-dot" style={{ backgroundColor: status.color }} />
+            {status.label} →
           </button>
         </div>
-      </article>
+      </TaskCard>
 
       {remainingTotal > 0 ? (
         <button type="button" class="upcoming-strip" onClick={onOpenUpcoming}>

@@ -825,7 +825,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
 }
 
 /** Кто из группы подтвердил, что получил задание (видно всем; админу — для контроля). */
-function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
+export function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
   const { data } = useApp();
   const { t } = useI18n();
   const ids = Array.from(new Set([...(shoot.operator_ids ?? []), ...shoot.host_ids]));

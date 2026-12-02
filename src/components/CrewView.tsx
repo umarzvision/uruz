@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { PersonEntity, Shoot } from '../types/domain';
-import { buildMapUrl } from '../lib/maps';
-import { buildTelHref } from '../lib/phone';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
 import { getActualShoots } from '../lib/upcoming';
-import { countdownLabel, formatDayDate, useI18n } from '../lib/i18n';
+import { formatDayDate, useI18n } from '../lib/i18n';
 import { useContentTranslation } from '../lib/contentTranslation';
-import { AttachmentList } from './Attachments';
-import { PersonAvatar } from './PersonAvatar';
+import { TaskCard } from './TaskCard';
 
 export type CrewKind = 'operator' | 'author';
 
@@ -17,17 +14,12 @@ interface CrewViewProps {
   onOpenShoot: (shoot: Shoot) => void;
 }
 
-function timeRange(s: Shoot, fallback: string): string {
-  if (!s.time_start) return fallback;
-  return s.time_end ? `${s.time_start}–${s.time_end}` : s.time_start;
-}
 
 export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
   const {
     data,
     currentProfile,
     now,
-    mapProvider,
     acknowledgeShoot,
     updateMemberProfile,
     notifications,
@@ -85,33 +77,6 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
     triggerHaptic(12);
     await acknowledgeShoot(shoot.id);
   };
-
-  /** Плитка «кто едет»: фото (или инициалы) + имя. Своя роль подсвечена, вторая — такого же размера. */
-  const renderTile = (role: 'operator' | 'author', ids: string[], main: boolean) => {
-    const list = people(ids);
-    return (
-      <div key={role} class={`bento bento--person ${main ? 'is-main' : ''}`}>
-        <span class="bento-label">
-          {role === 'operator' ? '🎥' : '✍️'} {t(role === 'operator' ? 'Оператор' : 'Автор')}
-        </span>
-        {list.length === 0 ? (
-          <span class="crew-name-missing">{t('не назначен')}</span>
-        ) : (
-          list.map((p) => (
-            <div key={p.id} class="bento-person">
-              <PersonAvatar person={p} size={list.length > 1 ? 34 : 40} />
-              <span class="bento-person-text">
-                <span class="bento-person-name">{p.full_name}</span>
-                {p.id === myPersonId && <span class="crew-me-badge">{t('Вы')}</span>}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    );
-  };
-
-  const order: Array<'operator' | 'author'> = kind === 'operator' ? ['operator', 'author'] : ['author', 'operator'];
 
   return (
     <section class="crew-view" aria-label={t(kind === 'operator' ? 'Мои смены' : 'Мои задачи')}>
@@ -179,107 +144,11 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
         </div>
       ) : (
         (() => {
-          const r = resolveShootEntities(hero, data);
-          const cd = countdownLabel(hero.date, hero.time_start, now, lang);
-          const telHref = r.contact?.phone ? buildTelHref(r.contact.phone) : '';
-          const mapHref = hero.address ? buildMapUrl(hero.address, hero.landmark, mapProvider) : '';
           const assigned = isMine(hero);
           const acked = ackTime(hero);
           return (
-            <article
-              class={`crew-card ${cd.isLive ? 'is-soon' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-label={tr(hero.topic)}
-              onClick={() => onOpenShoot(hero)}
-              onKeyDown={(e) => {
-                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  onOpenShoot(hero);
-                }
-              }}
-            >
-              {/* 1. Когда — дата слева, отсчёт справа на одном уровне, ниже крупное время */}
-              <div class="bento bento--when">
-                <div class="bento-when-top">
-                  <span class="crew-date">{formatDayDate(hero.date, lang)}</span>
-                  <span class={`countdown-pill ${cd.isLive ? 'is-live' : ''}`}>{cd.label}</span>
-                </div>
-                <div class="crew-time">{timeRange(hero, t('Время уточняется'))}</div>
-              </div>
-
-              {/* 2. С кем — оператор и автор, две равные плитки */}
-              <div class="bento-grid-2">
-                {order.map((role) =>
-                  renderTile(role, role === 'operator' ? hero.operator_ids ?? [] : hero.host_ids, role === kind)
-                )}
-              </div>
-
-              {/* 3. Формат, тема и адрес */}
-              <div class="bento bento--topic">
-                {r.format && <span class="bento-format">{tr(r.format.name)}</span>}
-                <span class="bento-topic-text">{tr(hero.topic)}</span>
-                {r.client && <span class="crew-client">🏢 {r.client.name}</span>}
-                {hero.address && (
-                  <span class="crew-address">
-                    <span class="crew-address-icon" aria-hidden="true">
-                      📍
-                    </span>
-                    <span>
-                      <strong>{hero.address}</strong>
-                      {hero.landmark && (
-                        <span class="crew-landmark">
-                          ({t('ориентир')}: {tr(hero.landmark)})
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                )}
-              </div>
-
-              {/* 4. Действия: позвонить и адрес */}
-              {(telHref || mapHref) && (
-                <div
-                  class={`bento-grid-2 ${telHref && mapHref ? '' : 'is-single'}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {telHref && (
-                    <a href={telHref} class="bento bento--action">
-                      <span class="bento-action-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
-                        </svg>
-                      </span>
-                      <span class="bento-action-body">
-                        <span class="bento-action-title">{r.contact?.name || t('Позвонить')}</span>
-                        <span class="bento-action-sub">{r.contact?.role ? tr(r.contact.role) : r.contact?.phone}</span>
-                      </span>
-                    </a>
-                  )}
-                  {mapHref && (
-                    <a href={mapHref} target="_blank" rel="noopener noreferrer" class="bento bento--action">
-                      <span class="bento-action-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" />
-                          <path d="M9 4v13.5M15 6.5V20" />
-                        </svg>
-                      </span>
-                      <span class="bento-action-body">
-                        <span class="bento-action-title">{t('Адрес')}</span>
-                      </span>
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {hero.attachments.length > 0 && (
-                <div class="bento bento--files" onClick={(e) => e.stopPropagation()}>
-                  <span class="bento-label">📎 {t('Материалы от заказчика')}</span>
-                  <AttachmentList attachments={hero.attachments} compact />
-                </div>
-              )}
-
-              {/* 5. Подтверждение получения — один раз, без возможности случайно «сбросить» задание */}
+            <TaskCard shoot={hero} kind={kind} onOpen={onOpenShoot} tr={tr}>
+              {/* Подтверждение получения — один раз, без возможности случайно «сбросить» задание */}
               {assigned &&
                 (acked ? (
                   <div class="crew-ack is-done" role="status">
@@ -290,7 +159,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                     👍 {t('Получил, ознакомился')}
                   </button>
                 ))}
-            </article>
+            </TaskCard>
           );
         })()
       )}

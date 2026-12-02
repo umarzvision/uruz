@@ -39,6 +39,15 @@ interface MoreSheetProps {
   onOpenInsights: (tab: InsightsTab) => void;
 }
 
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Админ',
+  ad_manager: 'Рекламный менеджер',
+  manager: 'Координатор',
+  member: 'Оператор / Автор',
+  pending: 'Ожидает доступа',
+};
+
 export function MoreSheet({
   open,
   initialTab = 'upcoming',
@@ -606,7 +615,7 @@ export function MoreSheet({
             <p class="meta-muted" style={{ marginBottom: '10px' }}>
               {isDemoMode
                 ? 'Сейчас работает локальный демо-режим (данные хранятся на этом устройстве).'
-                : `Вы вошли как ${currentProfile?.full_name} (${currentProfile?.email}), роль: ${currentProfile?.role}`}
+                : `Вы вошли как ${currentProfile?.full_name} (${currentProfile?.email}), роль: ${ROLE_LABELS[currentProfile?.role ?? 'member']}`}
             </p>
 
             {!isDemoMode && (
@@ -626,6 +635,7 @@ export function MoreSheet({
                   <div key={prof.id} class="team-role-row team-role-row--col">
                     <div class="team-role-info">
                       <strong>{prof.full_name || prof.email}</strong>
+                      {prof.role === 'pending' && <span class="pending-badge">новый — выдайте роль</span>}
                       <span class="meta-muted"> · {prof.email}</span>
                     </div>
                     <div class="team-role-controls">
@@ -638,6 +648,7 @@ export function MoreSheet({
                           })
                         }
                       >
+                        {prof.role === 'pending' && <option value="pending">⏳ Ожидает доступа</option>}
                         <option value="admin">Админ</option>
                         <option value="ad_manager">Рекламный менеджер</option>
                         <option value="member">Оператор / Автор</option>

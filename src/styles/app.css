@@ -14,11 +14,11 @@
   --muted-light: #71717a;
   --muted-dark: #a1a1aa;
 
-  --accent: #f97316;
-  --accent-hover: #ea580c;
+  --accent: #f25c19;
+  --accent-hover: #c9440b;
   --accent-yellow: #eab308;
-  --accent-soft-light: rgba(249, 115, 22, 0.11);
-  --accent-soft-dark: rgba(249, 115, 22, 0.18);
+  --accent-soft-light: rgba(242, 92, 25, 0.11);
+  --accent-soft-dark: rgba(242, 92, 25, 0.18);
 
   --bg: var(--bg-light);
   --surface: var(--surface-light);
@@ -145,7 +145,9 @@ a {
 .top-bar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .brand-button {
@@ -156,6 +158,49 @@ a {
   border: none;
   padding: 4px 0;
   cursor: pointer;
+}
+
+/* Логотип семейства Ustokhona */
+.brand-mark {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 24%;
+  user-select: none;
+}
+
+.brand-dot {
+  color: #fed800;
+}
+
+.loading-screen {
+  align-content: center;
+  gap: 12px;
+}
+
+.status-banner--btn {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pending-badge {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(254, 216, 0, 0.22);
+  color: #a16207;
+}
+
+.incoming-orders-strip .status-banner,
+.incoming-orders-strip .btn,
+.countdown-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand-badge {
@@ -237,14 +282,14 @@ a {
   padding: 0 15px;
   border-radius: 13px;
   border: none;
-  background: linear-gradient(135deg, var(--accent), #fb923c);
+  background: linear-gradient(135deg, var(--accent), #ff7a3d);
   color: #fff;
   font-size: 1.35rem;
   font-weight: 600;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 6px 18px -6px rgba(249, 115, 22, 0.65);
+  box-shadow: 0 6px 18px -6px rgba(242, 92, 25, 0.65);
   transition: transform 0.14s ease, filter 0.15s ease;
 }
 
@@ -259,13 +304,20 @@ a {
 /* Responsive Master-Detail Layout */
 .main-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+}
+
+/* Без min-width: 0 длинный текст растягивает колонку шире экрана (горизонтальный скролл на телефоне) */
+.main-layout > *,
+.incoming-order-info,
+.hero-kicker-row > * {
+  min-width: 0;
 }
 
 @media (min-width: 900px) {
   .main-layout {
-    grid-template-columns: 1.05fr 0.95fr;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     align-items: start;
     gap: 28px;
   }
@@ -324,7 +376,7 @@ a {
 }
 
 .hero-card:hover {
-  border-color: rgba(249, 115, 22, 0.35);
+  border-color: rgba(242, 92, 25, 0.35);
 }
 
 .hero-card-top {
@@ -457,7 +509,7 @@ a {
 
 .quick-action-btn--accent {
   background: var(--accent-soft);
-  border-color: rgba(249, 115, 22, 0.25);
+  border-color: rgba(242, 92, 25, 0.25);
   color: var(--accent);
 }
 
@@ -596,7 +648,7 @@ a {
 
 .calendar-cell.is-selected {
   background: var(--accent-soft);
-  border-color: rgba(249, 115, 22, 0.4);
+  border-color: rgba(242, 92, 25, 0.4);
 }
 
 .calendar-day-num {
@@ -1672,7 +1724,7 @@ dialog.anjom-dialog::backdrop {
   padding: 8px 14px;
   border-radius: 12px;
   background: var(--accent-soft);
-  border: 1px solid rgba(249, 115, 22, 0.35);
+  border: 1px solid rgba(242, 92, 25, 0.35);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1730,7 +1782,7 @@ dialog.anjom-dialog::backdrop {
 }
 
 .operator-card:hover {
-  border-color: rgba(249, 115, 22, 0.4);
+  border-color: rgba(242, 92, 25, 0.4);
 }
 
 .op-datetime-row {
@@ -1811,10 +1863,19 @@ dialog.anjom-dialog::backdrop {
 
 .op-secondary-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 4px 7px;
   color: var(--text);
   font-weight: 600;
+}
+
+.op-secondary-title > .status-dot {
+  flex-shrink: 0;
+}
+
+.op-secondary-title .lang-badge {
+  white-space: nowrap;
 }
 
 .op-actions {
@@ -1935,7 +1996,7 @@ dialog.anjom-dialog::backdrop {
   padding: 10px 14px;
   border-radius: var(--radius-md);
   background: var(--accent-soft);
-  border: 1px solid rgba(249, 115, 22, 0.35);
+  border: 1px solid rgba(242, 92, 25, 0.35);
   display: flex;
   align-items: center;
   justify-content: space-between;

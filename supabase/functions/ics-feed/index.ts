@@ -11,15 +11,53 @@ function toIcsUtc(ms: number): string {
 }
 
 function escapeIcsText(val: string): string {
-  return val.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  return val
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+// RFC 5545: строки длиннее 75 байт переносятся (кириллица — 2 байта на символ)
+const encoder = new TextEncoder();
+function foldIcsLine(line: string): string {
+  if (encoder.encode(line).length <= 75) return line;
+  const parts: string[] = [];
+  let current = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const len = encoder.encode(ch).length;
+    const limit = parts.length === 0 ? 75 : 74; // продолжение начинается с пробела
+    if (bytes + len > limit) {
+      parts.push(current);
+      current = '';
+      bytes = 0;
+    }
+    current += ch;
+    bytes += len;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  const expectedToken = Deno.env.get('ICS_FEED_TOKEN');
-  const providedToken = url.searchParams.get('token');
+  const expectedToken = Deno.env.get('ICS_FEED_TOKEN') ?? '';
+  const providedToken = url.searchParams.get('token') ?? '';
 
-  if (expectedToken && providedToken !== expectedToken) {
+  // Без настроенного токена фид закрыт: функция читает базу с service-ключом,
+  // и открытый фид отдал бы всё расписание и контакты кому угодно.
+  if (expectedToken.length < 16) {
+    return new Response('ICS_FEED_TOKEN is not configured', { status: 503 });
+  }
+  if (!safeEqual(providedToken, expectedToken)) {
     return new Response('Unauthorized', { status: 401 });
   }
 
@@ -31,7 +69,11 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(supabaseUrl, serviceKey);
   const [{ data: shoots }, { data: formats }, { data: clients }, { data: people }] = await Promise.all([
-    supabase.from('shoots').select('*').is('deleted_at', null).neq('status', 'cancelled'),
+    supabase
+      .from('shoots')
+      .select('*')
+      .is('deleted_at', null)
+      .not('status', 'in', '(cancelled,draft)'),
     supabase.from('formats').select('id,name'),
     supabase.from('clients').select('id,name'),
     supabase.from('people').select('id,full_name'),
@@ -54,9 +96,11 @@ Deno.serve(async (req) => {
     if (!s.date) continue;
     const startTime = /^\d{2}:\d{2}$/.test(s.time_start) ? s.time_start : '09:00';
     const startMs = Date.parse(`${s.date}T${startTime}:00+05:00`);
-    const endMs = /^\d{2}:\d{2}$/.test(s.time_end)
+    const parsedEnd = /^\d{2}:\d{2}$/.test(s.time_end)
       ? Date.parse(`${s.date}T${s.time_end}:00+05:00`)
-      : startMs + 90 * 60_000;
+      : NaN;
+    const endMs = Number.isFinite(parsedEnd) && parsedEnd > startMs ? parsedEnd : startMs + 90 * 60_000;
+    if (!Number.isFinite(startMs)) continue;
 
     const summary = [formatMap.get(s.format_id), clientMap.get(s.client_id), s.topic]
       .filter(Boolean)
@@ -100,11 +144,11 @@ Deno.serve(async (req) => {
 
   lines.push('END:VCALENDAR');
 
-  return new Response(lines.join('\r\n'), {
+  return new Response(lines.map(foldIcsLine).join('\r\n') + '\r\n', {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'inline; filename="anjom-schedule.ics"',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'private, max-age=300',
     },
   });
 });

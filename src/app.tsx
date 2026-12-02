@@ -3,7 +3,8 @@ import type { Shoot, ShootFilter } from './types/domain';
 import { AppProvider, useApp } from './lib/store';
 import { getDushanbeParts } from './lib/time';
 import { AdManagerView } from './components/AdManagerView';
-import { AuthScreen } from './components/AuthModal';
+import { AuthScreen, PendingApprovalScreen } from './components/AuthModal';
+import { BrandMark } from './components/BrandMark';
 import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
 import { DirectoriesModal } from './components/DirectoriesModal';
@@ -28,7 +29,12 @@ function AppShell() {
     viewOverride,
     setViewOverride,
     now,
+    syncError,
+    clearSyncError,
+    isPendingApproval,
   } = useApp();
+
+  const isDesktop = useIsDesktop();
 
   const [mobileTab, setMobileTab] = useState<'home' | 'calendar'>('home');
   const [selectedDate, setSelectedDate] = useState<string | null>(() => getDushanbeParts(now).dateStr);
@@ -87,7 +93,7 @@ function AppShell() {
   if (authLoading) {
     return (
       <main class="loading-screen">
-        <div class="brand-badge">A</div>
+        <BrandMark size={56} />
         <p class="meta-muted">Загрузка Anjom…</p>
       </main>
     );
@@ -95,6 +101,10 @@ function AppShell() {
 
   if (!isDemoMode && !session) {
     return <AuthScreen />;
+  }
+
+  if (isPendingApproval) {
+    return <PendingApprovalScreen />;
   }
 
   const handleOpenShoot = (shoot: Shoot) => {
@@ -154,8 +164,10 @@ function AppShell() {
               setDesktopRightMode('calendar');
             }}
           >
-            <span class="brand-badge brand-badge--sm">A</span>
-            <span class="brand-name">Anjom</span>
+            <BrandMark size={32} />
+            <span class="brand-name">
+              Anjom<span class="brand-dot">.</span>
+            </span>
           </button>
 
           {activeViewMode === 'operator' && (
@@ -177,6 +189,16 @@ function AppShell() {
           )}
           {isOnline && isSyncing && pendingSyncCount === 0 && (
             <span class="status-banner is-syncing">Обновление…</span>
+          )}
+          {syncError && (
+            <button
+              type="button"
+              class="status-banner is-offline status-banner--btn"
+              onClick={clearSyncError}
+              title={`${syncError} Нажмите, чтобы скрыть.`}
+            >
+              ⚠ Не сохранено
+            </button>
           )}
         </div>
 
@@ -285,7 +307,7 @@ function AppShell() {
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 onOpenShoot={handleOpenShoot}
-                embedded={typeof window !== 'undefined' && window.innerWidth >= 900}
+                embedded={isDesktop}
               />
             )}
           </div>
@@ -294,7 +316,7 @@ function AppShell() {
 
       {activeViewMode !== 'ad_manager' && (
         <div class="mobile-only-dialog">
-          {typeof window !== 'undefined' && window.innerWidth < 900 && (
+          {!isDesktop && (
             <ShootDetailsPanel
               shoot={activeShoot}
               onClose={() => setActiveShoot(null)}
@@ -372,6 +394,23 @@ function AppShell() {
       />
     </div>
   );
+}
+
+function useIsDesktop(): boolean {
+  const query = '(min-width: 900px)';
+  const [matches, setMatches] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : true
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return matches;
 }
 
 export function App() {

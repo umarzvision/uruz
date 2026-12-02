@@ -22,7 +22,8 @@ export function OperatorView({ onOpenShoot }: OperatorViewProps) {
 
   const upcomingShoots = useMemo(() => {
     return data.shoots.filter((s) => {
-      if (s.deleted_at || s.status === 'cancelled' || s.status === 'delivered') return false;
+      // Черновики — это ещё не принятые админом заявки, операторам их не показываем
+      if (s.deleted_at || s.status === 'cancelled' || s.status === 'delivered' || s.status === 'draft') return false;
       if (s.date && s.date < todayStr) return false;
       if (scope === 'mine' && myPersonId) {
         return (
@@ -39,7 +40,8 @@ export function OperatorView({ onOpenShoot }: OperatorViewProps) {
     e.stopPropagation();
     const order: Shoot['status'][] = ['confirmed', 'today', 'shot', 'editing', 'delivered'];
     const idx = order.indexOf(shoot.status);
-    const next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : 'shot';
+    if (idx === order.length - 1) return;
+    const next = idx >= 0 ? order[idx + 1] : 'today';
     triggerHaptic(12);
     await updateShoot(shoot.id, { status: next }, 'status_changed');
   };
@@ -61,7 +63,7 @@ export function OperatorView({ onOpenShoot }: OperatorViewProps) {
             class={`seg-btn ${scope === 'all' ? 'is-active' : ''}`}
             onClick={() => setScope('all')}
           >
-            Все съёмки ({data.shoots.filter((s) => !s.deleted_at && s.status !== 'cancelled' && (!s.date || s.date >= todayStr)).length})
+            Все съёмки ({data.shoots.filter((s) => !s.deleted_at && s.status !== 'cancelled' && s.status !== 'delivered' && s.status !== 'draft' && (!s.date || s.date >= todayStr)).length})
           </button>
         </div>
       </div>
@@ -216,8 +218,9 @@ export function OperatorView({ onOpenShoot }: OperatorViewProps) {
                     type="button"
                     class="btn btn-sm btn-ghost"
                     onClick={(e) => handleCycleStatus(e, shoot)}
+                    title="Перевести на следующий этап"
                   >
-                    ✓ {status.label}
+                    ✓ {status.label} →
                   </button>
                 </div>
               </article>

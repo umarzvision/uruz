@@ -70,8 +70,34 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Разбор через платный API — только для участников команды, которые создают заявки
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userRes.user.id)
+      .maybeSingle();
+    if (!profile || !['admin', 'ad_manager', 'manager'].includes(profile.role)) {
+      return new Response(JSON.stringify({ error: 'Недостаточно прав' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const body = (await req.json()) as ParseRequest;
-    const rawText = (body.rawText ?? '').trim();
+    const rawText = String(body.rawText ?? '').trim();
+    if (rawText.length > 6000) {
+      return new Response(JSON.stringify({ error: 'Слишком длинный текст (максимум 6000 символов)' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const limitList = (list?: string[]) => (Array.isArray(list) ? list.slice(0, 150).map(String) : []);
+    body.existingFormats = limitList(body.existingFormats);
+    body.existingClients = limitList(body.existingClients);
+    body.existingPeople = limitList(body.existingPeople);
+    const referenceDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.referenceDate ?? ''))
+      ? body.referenceDate
+      : new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
     if (!rawText) {
       return new Response(JSON.stringify({ error: 'Пустой текст' }), {
         status: 400,
@@ -80,7 +106,7 @@ Deno.serve(async (req) => {
     }
 
     const userPrompt = [
-      `Сегодня (Asia/Dushanbe): ${body.referenceDate}`,
+      `Сегодня (Asia/Dushanbe): ${referenceDate}`,
       body.existingFormats?.length ? `Известные форматы: ${body.existingFormats.join(', ')}` : '',
       body.existingClients?.length ? `Известные заказчики: ${body.existingClients.join(', ')}` : '',
       body.existingPeople?.length ? `Известные ведущие/сотрудники: ${body.existingPeople.join(', ')}` : '',
@@ -96,7 +122,8 @@ Deno.serve(async (req) => {
     let provider = 'claude';
 
     if (anthropicKey) {
-      const model = Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514';
+      // Для извлечения полей хватает быстрой и дешёвой модели; переопределяется секретом ANTHROPIC_MODEL
+      const model = Deno.env.get('ANTHROPIC_MODEL') || 'claude-haiku-5-5';
       const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -106,7 +133,7 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           model,
-          max_tokens: 700,
+          max_tokens: 1200,
           temperature: 0,
           system: SYSTEM_PROMPT,
           messages: [{ role: 'user', content: userPrompt }],
@@ -115,7 +142,8 @@ Deno.serve(async (req) => {
 
       if (!claudeRes.ok) {
         const errBody = await claudeRes.text();
-        throw new Error(`Claude API error (${claudeRes.status}): ${errBody}`);
+        console.error('Claude API error', claudeRes.status, errBody);
+        throw new Error(`Claude API недоступен (код ${claudeRes.status})`);
       }
 
       const claudeJson = await claudeRes.json();

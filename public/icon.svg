@@ -1,14 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF7A1A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <rect x="96" y="132" width="320" height="264" rx="44" fill="#FFFFFF"/>
-  <rect x="96" y="132" width="320" height="72" rx="36" fill="#18181B" fill-opacity="0.08"/>
-  <rect x="164" y="96" width="28" height="64" rx="14" fill="#18181B"/>
-  <rect x="320" y="96" width="28" height="64" rx="14" fill="#18181B"/>
-  <path d="M224 250C224 240.8 234.1 235.2 241.9 240.1L314.8 286.1C321.9 290.6 321.9 301.4 314.8 305.9L241.9 351.9C234.1 356.8 224 351.2 224 342V250Z" fill="#F97316"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Anjom</title>
+  <!-- Ustokhona family icon: orange squircle + white Inter Bold letter + yellow dot -->
+  <rect id="bg" x="14" y="14" width="484" height="484" rx="120" fill="#F25C19"/>
+  <path id="letter" fill="#FFFFFF" d="M128.54 357H181.69L194.84 314.02H262.08L275.77 357H329.46L260.05 155H195.92ZM206.09 277.42 208.8 268.74C215.44 245.83 221.41 220.34 227.51 193.1C234.02 220.21 240.66 245.7 247.71 268.74L250.42 277.42Z"/>
+  <circle id="dot" cx="377.5" cy="327.0" r="30" fill="#FED800"/>
 </svg>

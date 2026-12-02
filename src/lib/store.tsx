@@ -33,6 +33,8 @@ import {
 } from './notifications';
 import { normalizeTjPhone } from './phone';
 import {
+  clearCachedData,
+  createEmptyData,
   createSeedData,
   loadCachedData,
   loadSyncQueue,
@@ -43,6 +45,7 @@ import {
   type SyncQueueItem,
 } from './storage';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
+import { describeSyncError, runSyncItem, runSyncQueue } from './sync';
 import { applyTheme, getStoredTheme } from './theme';
 import { dushanbeToEpochMs, getDushanbeParts } from './time';
 
@@ -110,6 +113,9 @@ interface AppContextValue {
   acceptShootOrder: (shootId: string) => Promise<void>;
   updateMemberRole: (profileId: string, role: Profile['role']) => Promise<void>;
   updateMemberProfile: (profileId: string, patch: { role?: Profile['role']; person_id?: string | null }) => Promise<void>;
+  syncError: string | null;
+  clearSyncError: () => void;
+  isPendingApproval: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -162,7 +168,8 @@ function loadLocalThreshold(): number {
 }
 
 export function AppProvider({ children }: { children: ComponentChildren }) {
-  const [data, setData] = useState<CachedWorkspaceData>(() => loadCachedData());
+  const [data, setData] = useState<CachedWorkspaceData>(() => loadCachedData(!isSupabaseConfigured()));
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [queue, setQueue] = useState<SyncQueueItem[]>(() => loadSyncQueue());
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(() => isSupabaseConfigured());
@@ -296,8 +303,13 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     };
   }, [supabase]);
 
-  const refreshFromRemote = useCallback(async () => {
+  // Актуальная очередь для refresh: пока есть неотправленные правки, не перетираем их данными сервера
+  const queueRef = useRef<SyncQueueItem[]>(queue);
+  queueRef.current = queue;
+
+  const refreshFromRemote = useCallback(async (force = false) => {
     if (!supabase || !session || !navigator.onLine) return;
+    if (!force && queueRef.current.length > 0) return;
     setIsSyncing(true);
     try {
       const [formatsRes, clientsRes, peopleRes, contactsRes, shootsRes, historyRes, profilesRes] =
@@ -346,75 +358,91 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     }
   }, [supabase, session]);
 
+  const reportRejected = useCallback((rejected: Array<{ error: unknown }>) => {
+    if (rejected.length === 0) return;
+    setSyncError(describeSyncError(rejected[rejected.length - 1].error));
+  }, []);
+
   const flushQueue = useCallback(async () => {
     if (!supabase || !session || !navigator.onLine || queue.length === 0) return;
     setIsSyncing(true);
-    const remaining: SyncQueueItem[] = [];
-    for (let i = 0; i < queue.length; i++) {
-      const item = queue[i];
-      try {
-        if (item.op === 'upsert_format') {
-          const { error } = await supabase.from('formats').upsert(item.payload);
-          if (error) throw error;
-        } else if (item.op === 'upsert_client') {
-          const { error } = await supabase.from('clients').upsert(item.payload);
-          if (error) throw error;
-        } else if (item.op === 'upsert_person') {
-          const { error } = await supabase.from('people').upsert(item.payload);
-          if (error) throw error;
-        } else if (item.op === 'upsert_contact') {
-          const { error } = await supabase.from('contacts').upsert(item.payload);
-          if (error) throw error;
-        } else if (item.op === 'upsert_shoot') {
-          const { error } = await supabase.from('shoots').upsert(item.payload);
-          if (error) throw error;
-        } else if (item.op === 'add_history') {
-          const { error } = await supabase.from('shoot_history').insert(item.payload);
-          if (error) throw error;
-        }
-      } catch {
-        remaining.push(...queue.slice(i));
-        break;
-      }
+    const snapshot = queue;
+    try {
+      const { remaining, rejected } = await runSyncQueue(snapshot, (item) => runSyncItem(supabase, item));
+      // Сохраняем элементы, добавленные в очередь, пока шёл прогон
+      const next = [...remaining, ...queueRef.current.slice(snapshot.length)];
+      queueRef.current = next;
+      setQueue(next);
+      reportRejected(rejected);
+    } finally {
+      setIsSyncing(false);
     }
-    setQueue(remaining);
-    setIsSyncing(false);
-    if (remaining.length === 0) {
-      await refreshFromRemote();
-    }
-  }, [supabase, session, queue, refreshFromRemote]);
+    if (queueRef.current.length === 0) await refreshFromRemote(true);
+  }, [supabase, session, queue, refreshFromRemote, reportRejected]);
 
   const flushingRef = useRef(false);
+  const tryFlush = useCallback(() => {
+    if (flushingRef.current) return;
+    flushingRef.current = true;
+    flushQueue().finally(() => {
+      flushingRef.current = false;
+    });
+  }, [flushQueue]);
+
   useEffect(() => {
-    if (!supabase || !session) return;
-    if (isOnline && queue.length > 0 && !flushingRef.current) {
-      flushingRef.current = true;
-      flushQueue().finally(() => {
-        flushingRef.current = false;
-      });
-    } else if (isOnline) {
+    if (!supabase || !session || !isOnline) return;
+    if (queue.length > 0) {
+      tryFlush();
+    } else {
       refreshFromRemote();
     }
-  }, [supabase, session, isOnline, queue.length, flushQueue, refreshFromRemote]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, session, isOnline]);
+
+  // Повторная попытка отправить очередь раз в 30 секунд (вместе с тиком часов)
+  useEffect(() => {
+    if (supabase && session && isOnline && queue.length > 0) tryFlush();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+
+  // Обновление данных при возвращении во вкладку/приложение
+  useEffect(() => {
+    if (!supabase || !session) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) refreshFromRemote();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [supabase, session, refreshFromRemote]);
+
+  // Realtime: склеиваем пачку событий в одно обновление
+  const refreshTimerRef = useRef<number | null>(null);
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      refreshFromRemote();
+    }, 600);
+  }, [refreshFromRemote]);
 
   useEffect(() => {
     if (!supabase || !session) return;
     const channel = supabase
       .channel('anjom-team-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shoots' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'formats' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
         const incoming = payload.new as AppNotification;
@@ -424,14 +452,14 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => {
-        refreshFromRemote();
+        scheduleRefresh();
       })
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase, session, refreshFromRemote]);
+  }, [supabase, session, scheduleRefresh]);
 
   const currentProfile = useMemo<Profile | null>(() => {
     if (isDemoMode) {
@@ -450,7 +478,8 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         full_name:
           (session.user.user_metadata?.full_name as string) ||
           (session.user.email?.split('@')[0] ?? 'Сотрудник'),
-        role: 'manager',
+        // Пока профиль не загрузился — минимальные права (реальные права всё равно проверяет база)
+        role: 'member',
       }
     );
   }, [isDemoMode, data.profiles, session]);
@@ -463,39 +492,19 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
   const enqueueAndSync = useCallback(
     async (items: SyncQueueItem[]) => {
       if (!supabase || !session) return;
-      if (!navigator.onLine) {
+      if (!navigator.onLine || queueRef.current.length > 0) {
+        // Сохраняем порядок операций: если очередь не пуста, новые изменения идут после неё
         setQueue((prev) => [...prev, ...items]);
         return;
       }
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        try {
-          if (item.op === 'upsert_format') {
-            const { error } = await supabase.from('formats').upsert(item.payload);
-            if (error) throw error;
-          } else if (item.op === 'upsert_client') {
-            const { error } = await supabase.from('clients').upsert(item.payload);
-            if (error) throw error;
-          } else if (item.op === 'upsert_person') {
-            const { error } = await supabase.from('people').upsert(item.payload);
-            if (error) throw error;
-          } else if (item.op === 'upsert_contact') {
-            const { error } = await supabase.from('contacts').upsert(item.payload);
-            if (error) throw error;
-          } else if (item.op === 'upsert_shoot') {
-            const { error } = await supabase.from('shoots').upsert(item.payload);
-            if (error) throw error;
-          } else if (item.op === 'add_history') {
-            const { error } = await supabase.from('shoot_history').insert(item.payload);
-            if (error) throw error;
-          }
-        } catch {
-          setQueue((prev) => [...prev, ...items.slice(i)]);
-          break;
-        }
+      const { remaining, rejected } = await runSyncQueue(items, (item) => runSyncItem(supabase, item));
+      if (remaining.length > 0) setQueue((prev) => [...prev, ...remaining]);
+      if (rejected.length > 0) {
+        reportRejected(rejected);
+        await refreshFromRemote(true); // вернуть данные к состоянию сервера
       }
     },
-    [supabase, session]
+    [supabase, session, reportRejected, refreshFromRemote]
   );
 
   const createShootFromDraft = useCallback(
@@ -711,16 +720,19 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
       const notif: AppNotification = {
         id: makeUuid(),
         user_id: shoot.created_by ?? null,
-        target_role: 'ad_manager',
+        // Личное уведомление автору заявки; без автора — всем рекламным менеджерам
+        target_role: shoot.created_by ? null : 'ad_manager',
         shoot_id: shoot.id,
         title: 'Заявка принята админом ✓',
         body: `«${shoot.topic}»${shoot.date ? ` (${shoot.date}${shoot.time_start ? ` в ${shoot.time_start}` : ''})` : ''} добавлена в расписание.`,
         read_at: null,
         created_at: nowIso,
       };
-      setNotifications((prev) => [notif, ...prev]);
+      // Своё же уведомление админу показывать не нужно — его увидит автор заявки
       if (supabase && session && navigator.onLine) {
         await supabase.from('notifications').insert(notif);
+      } else if (!supabase) {
+        setNotifications((prev) => [notif, ...prev]);
       }
     },
     [supabase, session]
@@ -744,12 +756,12 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         ) {
           wasDraftAccepted = true;
         }
-        updatedShoot = {
-          ...target,
+        const fullPatch: Partial<Shoot> = {
           ...patch,
           updated_by: currentProfile?.id ?? target.updated_by ?? null,
           updated_at: nowIso,
         };
+        updatedShoot = { ...target, ...fullPatch };
         const historyItem: ShootHistoryEntry = {
           id: makeUuid(),
           shoot_id: shootId,
@@ -759,7 +771,12 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           changes: patch as Record<string, unknown>,
           created_at: nowIso,
         };
-        syncBatch.push({ id: makeUuid(), op: 'upsert_shoot', payload: updatedShoot, createdAt: nowIso });
+        syncBatch.push({
+          id: makeUuid(),
+          op: 'update_shoot',
+          payload: { id: shootId, patch: fullPatch },
+          createdAt: nowIso,
+        });
         syncBatch.push({ id: makeUuid(), op: 'add_history', payload: historyItem, createdAt: nowIso });
         return {
           ...prev,
@@ -863,12 +880,16 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         ...prev,
         shoots: prev.shoots.filter((s) => s.id !== shootId),
       }));
-      if (supabase && session && navigator.onLine) {
-        await supabase.from('shoots').delete().eq('id', shootId);
+      if (supabase && session) {
+        const { error } = await supabase.from('shoots').delete().eq('id', shootId);
+        if (error) {
+          setSyncError(describeSyncError(error));
+          await refreshFromRemote();
+        }
       }
       triggerHaptic(8);
     },
-    [supabase, session]
+    [supabase, session, refreshFromRemote]
   );
 
   const importWorkspaceBackup = useCallback(
@@ -1188,6 +1209,16 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
+    // Не оставляем расписание и контакты на устройстве для следующего пользователя
+    clearCachedData();
+    setQueue([]);
+    setData(createEmptyData());
+    setNotifications([]);
+    try {
+      localStorage.removeItem('anjom_notifications_v1');
+    } catch {
+      // ignore
+    }
   }, [supabase]);
 
   const updateMemberProfile = useCallback(
@@ -1197,10 +1228,14 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, ...patch } : p)),
       }));
       if (supabase && session) {
-        await supabase.from('profiles').update(patch).eq('id', profileId);
+        const { error } = await supabase.from('profiles').update(patch).eq('id', profileId);
+        if (error) {
+          setSyncError(describeSyncError(error));
+        }
+        await refreshFromRemote();
       }
     },
-    [supabase, session]
+    [supabase, session, refreshFromRemote]
   );
 
   const updateMemberRole = useCallback(
@@ -1310,6 +1345,9 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     acceptShootOrder,
     updateMemberRole,
     updateMemberProfile,
+    syncError,
+    clearSyncError: () => setSyncError(null),
+    isPendingApproval: !isDemoMode && currentProfile?.role === 'pending',
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -28,6 +28,21 @@ if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
   process.exit(1);
 }
 
+if (ALLOWED_IDS.size === 0) {
+  console.warn(
+    'Внимание: ALLOWED_TELEGRAM_IDS пуст — бот никому не даст сохранять съёмки (он пишет в базу с service-ключом). ' +
+      'Каждому, кто напишет боту, он покажет его Telegram ID для добавления в список.'
+  );
+}
+
+function isAllowed(userId: string): boolean {
+  return ALLOWED_IDS.has(userId);
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 const pendingDrafts = new Map<string, ParsedShootDraft>();
 
@@ -84,8 +99,8 @@ async function refineWithLlmIfNeeded(
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
-          max_tokens: 700,
+          model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
+          max_tokens: 1200,
           temperature: 0,
           messages: [{ role: 'user', content: prompt }],
         }),
@@ -135,17 +150,17 @@ async function refineWithLlmIfNeeded(
 
 function formatPreviewCard(d: ParsedShootDraft): string {
   const lines = [
-    `🎬 <b>Формат:</b> ${d.format || '—'}`,
-    `🏢 <b>Заказчик:</b> ${d.client || '—'}`,
-    `📌 <b>Тема:</b> ${d.topic || '—'}`,
-    `✍️ <b>Автор:</b> ${d.hosts.join(', ') || '—'}`,
-    `🎥 <b>Оператор:</b> ${(d.operators ?? []).join(', ') || '—'}`,
-    `🗣 <b>Язык:</b> ${d.language || '—'}`,
-    `📍 <b>Адрес:</b> ${d.address || '—'}${d.landmark ? ` (ориентир ${d.landmark})` : ''}`,
+    `🎬 <b>Формат:</b> ${escapeHtml(d.format || '—')}`,
+    `🏢 <b>Заказчик:</b> ${escapeHtml(d.client || '—')}`,
+    `📌 <b>Тема:</b> ${escapeHtml(d.topic || '—')}`,
+    `✍️ <b>Автор:</b> ${escapeHtml(d.hosts.join(', ') || '—')}`,
+    `🎥 <b>Оператор:</b> ${escapeHtml((d.operators ?? []).join(', ') || '—')}`,
+    `🗣 <b>Язык:</b> ${escapeHtml(d.language || '—')}`,
+    `📍 <b>Адрес:</b> ${escapeHtml(d.address || '—')}${d.landmark ? ` (ориентир ${escapeHtml(d.landmark)})` : ''}`,
     `📅 <b>Дата:</b> ${d.date || '—'} ${d.timeStart ? `в ${d.timeStart}` : ''}`,
-    `📞 <b>Контакт:</b> ${[d.contactPhone, d.contactName, d.contactRole].filter(Boolean).join(' — ') || '—'}`,
+    `📞 <b>Контакт:</b> ${escapeHtml([d.contactPhone, d.contactName, d.contactRole].filter(Boolean).join(' — ') || '—')}`,
   ];
-  if (d.notes) lines.push(`📝 <b>Примечания:</b> ${d.notes}`);
+  if (d.notes) lines.push(`📝 <b>Примечания:</b> ${escapeHtml(d.notes)}`);
   if (d.warnings.length) lines.push(`\n⚠️ ${d.warnings.join('; ')}`);
   return lines.join('\n');
 }
@@ -304,7 +319,7 @@ async function poll() {
         if (update.message?.text) {
           const msg = update.message;
           const userId = String(msg.from?.id || '');
-          if (ALLOWED_IDS.size > 0 && !ALLOWED_IDS.has(userId)) {
+          if (!isAllowed(userId)) {
             await tg('sendMessage', {
               chat_id: msg.chat.id,
               text: `Доступ ограничен. Ваш Telegram ID: ${userId}. Попросите админа добавить его в ALLOWED_TELEGRAM_IDS.`,
@@ -347,6 +362,10 @@ async function poll() {
           });
         } else if (update.callback_query) {
           const cb = update.callback_query;
+          if (!isAllowed(String(cb.from?.id || ''))) {
+            await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Доступ ограничен' });
+            continue;
+          }
           const [action, draftId] = String(cb.data || '').split(':');
           const draft = pendingDrafts.get(draftId);
 

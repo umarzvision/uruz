@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'ad_manager' | 'manager' | 'member';
+export type UserRole = 'admin' | 'ad_manager' | 'manager' | 'member' | 'pending';
 export type InterfaceViewMode = 'admin' | 'operator' | 'ad_manager';
 
 export type ShootStatus =

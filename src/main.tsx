@@ -5,4 +5,9 @@ import './styles/app.css';
 
 registerSW({ immediate: true });
 
+// Старые версии кэшировали ответы Supabase (с контактами) в Service Worker — удаляем этот кэш.
+if (typeof caches !== 'undefined') {
+  caches.delete('supabase-api-cache').catch(() => undefined);
+}
+
 render(<App />, document.getElementById('app')!);

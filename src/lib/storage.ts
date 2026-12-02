@@ -29,6 +29,7 @@ export type SyncQueueItem =
   | { id: string; op: 'upsert_person'; payload: PersonEntity; createdAt: string }
   | { id: string; op: 'upsert_contact'; payload: ContactEntity; createdAt: string }
   | { id: string; op: 'upsert_shoot'; payload: Shoot; createdAt: string }
+  | { id: string; op: 'update_shoot'; payload: { id: string; patch: Partial<Shoot> }; createdAt: string }
   | { id: string; op: 'add_history'; payload: ShootHistoryEntry; createdAt: string };
 
 export function normalizeEntityKey(text: string): string {
@@ -269,13 +270,41 @@ export function createSeedData(): CachedWorkspaceData {
   };
 }
 
-export function loadCachedData(): CachedWorkspaceData {
+export function createEmptyData(): CachedWorkspaceData {
+  return {
+    formats: [],
+    clients: [],
+    people: [],
+    contacts: [],
+    shoots: [],
+    history: [],
+    profiles: [],
+    lastSyncedAt: null,
+  };
+}
+
+/** Удаляет локальный кэш и очередь (при выходе из аккаунта — чтобы следующий человек на устройстве их не увидел). */
+export function clearCachedData(): void {
+  try {
+    localStorage.removeItem(DATA_KEY);
+    localStorage.removeItem(QUEUE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * @param useDemoSeed — true только в демо-режиме. В командном режиме без кэша
+ * показываем пустое расписание, а не тестовые съёмки, которые можно принять за настоящие.
+ */
+export function loadCachedData(useDemoSeed = true): CachedWorkspaceData {
   try {
     const raw = localStorage.getItem(DATA_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as CachedWorkspaceData;
       if (parsed && Array.isArray(parsed.shoots) && Array.isArray(parsed.formats)) {
         return {
+          ...createEmptyData(),
           ...parsed,
           shoots: parsed.shoots.map((s) => ({
             ...s,
@@ -290,7 +319,7 @@ export function loadCachedData(): CachedWorkspaceData {
   } catch {
     // ignore corrupted cache
   }
-  return createSeedData();
+  return useDemoSeed ? createSeedData() : createEmptyData();
 }
 
 export function saveCachedData(data: CachedWorkspaceData): void {

@@ -99,9 +99,11 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
         ) : (
           list.map((p) => (
             <div key={p.id} class="bento-person">
-              <PersonAvatar person={p} size={list.length > 1 ? 40 : 52} />
-              <span class="bento-person-name">{p.full_name}</span>
-              {p.id === myPersonId && <span class="crew-me-badge">{t('Вы')}</span>}
+              <PersonAvatar person={p} size={list.length > 1 ? 34 : 40} />
+              <span class="bento-person-text">
+                <span class="bento-person-name">{p.full_name}</span>
+                {p.id === myPersonId && <span class="crew-me-badge">{t('Вы')}</span>}
+              </span>
             </div>
           ))
         )}
@@ -222,8 +224,10 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                       <span class="bento-action-icon" aria-hidden="true">
                         📞
                       </span>
-                      <span class="bento-action-title">{r.contact?.name || t('Позвонить')}</span>
-                      <span class="bento-action-sub">{r.contact?.role ? tr(r.contact.role) : r.contact?.phone}</span>
+                      <span class="bento-action-body">
+                        <span class="bento-action-title">{r.contact?.name || t('Позвонить')}</span>
+                        <span class="bento-action-sub">{r.contact?.role ? tr(r.contact.role) : r.contact?.phone}</span>
+                      </span>
                     </a>
                   )}
                   {mapHref && (
@@ -231,10 +235,12 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                       <span class="bento-action-icon" aria-hidden="true">
                         📍
                       </span>
-                      <span class="bento-action-title">{t('Адрес')}</span>
-                      <span class="bento-action-sub">
-                        {hero.address}
-                        {hero.landmark ? ` (${tr(hero.landmark)})` : ''}
+                      <span class="bento-action-body">
+                        <span class="bento-action-title">{t('Адрес')}</span>
+                        <span class="bento-action-sub">
+                          {hero.address}
+                          {hero.landmark ? ` (${tr(hero.landmark)})` : ''}
+                        </span>
                       </span>
                     </a>
                   )}

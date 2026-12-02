@@ -3076,3 +3076,109 @@ textarea {
   line-height: 1.25;
   max-width: 48%;
 }
+
+/* ===== Карточка задания: одна цельная карточка, внутри всё по порядку ===== */
+.crew-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  gap: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.crew-card.is-soon {
+  border-color: rgba(242, 92, 25, 0.55);
+  box-shadow: 0 14px 34px -14px rgba(242, 92, 25, 0.45);
+}
+
+.crew-card .bento {
+  box-shadow: none;
+}
+
+.crew-card .bento--when,
+.crew-card .bento--topic,
+.crew-card .bento--files {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+.crew-card.is-soon .bento--when {
+  background: none;
+  border: none;
+}
+
+.crew-card .bento--topic {
+  padding: 12px 32px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.crew-card .bento-chevron {
+  right: 0;
+  top: calc(50% + 6px);
+}
+
+.crew-card .bento--person {
+  background: var(--surface-2);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.crew-card .bento--person.is-main {
+  background: var(--accent-soft);
+  border-color: rgba(242, 92, 25, 0.4);
+}
+
+.crew-card .bento-person {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.crew-card .bento--action {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.crew-card .bento--action .bento-action-icon {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.crew-card .bento-action-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.crew-card .bento-action-sub {
+  -webkit-line-clamp: 2;
+}
+
+.crew-card .crew-ack {
+  border-radius: var(--radius-md);
+}
+
+.bento-person-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.crew-card .bento-person-name {
+  font-size: 1.02rem;
+}
+
+.crew-card .bento--action:last-child .bento-action-sub {
+  -webkit-line-clamp: 3;
+}

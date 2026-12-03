@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
-import type { Profile, UserRole } from '../types/domain';
+import type { PersonEntity, Profile, UserRole } from '../types/domain';
 import { useApp } from '../lib/store';
 import { getSupabaseClient } from '../lib/supabase';
 import { appUrl, suggestLogin, teamAdmin, type TeamAccount } from '../lib/teamAdmin';
@@ -134,8 +134,74 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
 }
 
 /** Добавить сотрудника в приложение без почты: по QR-коду или по логину и паролю. */
+function isCrewRole(role: UserRole): boolean {
+  return role === 'operator' || role === 'author' || role === 'member';
+}
+
+function personDraft(fullName: string, role: UserRole) {
+  const operator = role === 'operator';
+  return {
+    full_name: fullName,
+    role_label: operator ? 'Оператор' : 'Автор',
+    phone: '',
+    is_operator: operator,
+    is_host: !operator,
+  };
+}
+
+/** Есть аккаунт оператора/автора, но нет карточки в «Команде»: предложить привязать или создать. */
+export function MissingPersonFix({ profile }: { profile: Profile }) {
+  const { data, upsertPerson, updateMemberProfile } = useApp();
+  const [busy, setBusy] = useState(false);
+  if (profile.person_id || !isCrewRole(profile.role)) return null;
+  const name = (profile.full_name || '').trim();
+  if (!name) return null;
+
+  const linked = new Set(data.profiles.map((p) => p.person_id).filter(Boolean));
+  const first = name.split(/\s+/)[0].toLowerCase();
+  const similar = data.people.find(
+    (p) => !linked.has(p.id) && (p.full_name.toLowerCase() === name.toLowerCase() || p.full_name.split(/\s+/)[0].toLowerCase() === first)
+  );
+
+  const linkTo = async (personId: string, rename: boolean) => {
+    setBusy(true);
+    try {
+      if (rename && similar) await upsertPerson({ ...similar, full_name: name });
+      await updateMemberProfile(profile.id, { person_id: personId });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const created = await upsertPerson(personDraft(name, profile.role));
+      await updateMemberProfile(profile.id, { person_id: created.id });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div class="missing-person">
+      <span>⚠️ Нет карточки в «Команде» — его нельзя поставить на задание.</span>
+      <div class="settings-row-actions">
+        {similar && (
+          <button type="button" class="btn btn-sm btn-primary" disabled={busy} onClick={() => linkTo(similar.id, true)}>
+            Это «{similar.full_name}» — объединить
+          </button>
+        )}
+        <button type="button" class={`btn btn-sm ${similar ? 'btn-secondary' : 'btn-primary'}`} disabled={busy} onClick={create}>
+          ➕ Создать карточку
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
-  const { data, refreshFromRemote } = useApp();
+  const { data, refreshFromRemote, upsertPerson, deletePerson } = useApp();
   const linkedPersonIds = new Set(data.profiles.map((p) => p.person_id).filter(Boolean));
   const freePeople = data.people.filter((p) => !linkedPersonIds.has(p.id));
 
@@ -166,11 +232,16 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
       return;
     }
     setBusy(true);
+    // Оператору и автору сразу заводим карточку в «Команде» — чтобы его можно было ставить на задания
+    let createdPerson: PersonEntity | null = null;
     try {
+      if (!person && isCrewRole(role)) {
+        createdPerson = await upsertPerson(personDraft(fullName, role));
+      }
       const res = await teamAdmin.createMember({
         full_name: fullName,
         role,
-        person_id: person?.id ?? null,
+        person_id: person?.id ?? createdPerson?.id ?? null,
         login,
         method,
       });
@@ -185,6 +256,7 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
       await refreshFromRemote();
       onCreated();
     } catch (err) {
+      if (createdPerson) await deletePerson(createdPerson.id).catch(() => undefined);
       setError(err instanceof Error ? err.message : 'Не удалось добавить');
     } finally {
       setBusy(false);

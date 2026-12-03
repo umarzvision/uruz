@@ -28,7 +28,7 @@ import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 
 import type { InsightsTab } from './InsightsModal';
-import { AddMemberCard, ChangePasswordCard, MemberAccessActions, useTeamAccounts } from './TeamAccess';
+import { AddMemberCard, ChangePasswordCard, MemberAccessActions, MissingPersonFix, useTeamAccounts } from './TeamAccess';
 import { displayLogin } from '../lib/teamAdmin';
 import { PersonPhotoEditor } from './PersonAvatar';
 
@@ -691,6 +691,7 @@ export function MoreSheet({
                         ))}
                       </select>
                     </div>
+                    <MissingPersonFix profile={prof} />
                     {!isDemoMode && (
                       <MemberAccessActions
                         profile={prof}

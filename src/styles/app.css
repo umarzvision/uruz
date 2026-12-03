@@ -3421,3 +3421,4 @@ textarea {
 .btn-wa { background: #25d366; color: #fff; border-color: #25d366; }
 .team-role-info--avatar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .field-hint { display: block; font-size: 12px; margin-top: 4px; }
+.missing-person { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(245, 158, 11, 0.1); font-size: 13px; }

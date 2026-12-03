@@ -3410,3 +3410,14 @@ textarea {
   align-self: flex-start;
   gap: 8px;
 }
+
+/* Редактирование сотрудника */
+.person-edit { margin-bottom: 14px; }
+.person-edit-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.person-edit-head .meta-muted { margin: 0; }
+
+/* Кнопки отправки входа */
+.btn-tg { background: #229ed9; color: #fff; border-color: #229ed9; }
+.btn-wa { background: #25d366; color: #fff; border-color: #25d366; }
+.team-role-info--avatar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.field-hint { display: block; font-size: 12px; margin-top: 4px; }

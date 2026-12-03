@@ -25,16 +25,25 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-async function share(title: string, text: string): Promise<void> {
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ title, text });
-      return;
-    } catch {
-      // отменили — ничего страшного
-    }
+/** Телефон/планшет: есть системное меню «Поделиться» с установленными мессенджерами. */
+function hasMobileShare(): boolean {
+  return typeof navigator.share === 'function' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+async function nativeShare(title: string, text: string): Promise<void> {
+  try {
+    await navigator.share({ title, text });
+  } catch {
+    // отменили — ничего страшного
   }
-  await copy(text);
+}
+
+function telegramShareUrl(url: string, text: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+}
+
+function whatsappShareUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 /** Результат: QR-код со ссылкой для входа или логин с паролем. Показывается один раз. */
@@ -53,6 +62,12 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
     cred.kind === 'link'
       ? `Anjom — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз):\n${cred.link}`
       : `Anjom — вход для ${cred.name}\nСайт: ${appUrl()}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
+  // Telegram сам добавляет ссылку первой строкой, поэтому текст — без неё
+  const tgUrl = cred.kind === 'link' ? cred.link : appUrl();
+  const tgText =
+    cred.kind === 'link'
+      ? `Anjom — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз).`
+      : `Anjom — вход для ${cred.name}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
 
   return (
     <div class="cred-card" role="dialog" aria-label={`Вход для ${cred.name}`}>
@@ -90,9 +105,17 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
       )}
 
       <div class="settings-row-actions">
-        <button type="button" class="btn btn-sm btn-primary" onClick={() => share('Вход в Anjom', shareText)}>
-          ↗ Отправить в Telegram / WhatsApp
-        </button>
+        <a class="btn btn-sm btn-tg" href={telegramShareUrl(tgUrl, tgText)} target="_blank" rel="noopener noreferrer">
+          ✈️ Telegram
+        </a>
+        <a class="btn btn-sm btn-wa" href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer">
+          💬 WhatsApp
+        </a>
+        {hasMobileShare() && (
+          <button type="button" class="btn btn-sm btn-secondary" onClick={() => nativeShare('Вход в Anjom', shareText)}>
+            ↗ Ещё…
+          </button>
+        )}
         <button
           type="button"
           class="btn btn-sm btn-secondary"
@@ -184,12 +207,21 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
             onChange={(e) => setPersonId((e.target as HTMLSelectElement).value)}
           >
             <option value="">— Новый человек (впишите имя ниже) —</option>
-            {freePeople.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.full_name} ({p.role_label})
-              </option>
-            ))}
+            {freePeople.length > 0 && (
+              <optgroup label="Из справочника «Команда» — ещё без входа">
+                {freePeople.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name} ({p.role_label})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
+          {freePeople.length > 0 && (
+            <span class="meta-muted field-hint">
+              В списке — имена из «Справочники → Команда», у которых ещё нет входа. Лишние тестовые имена удалите там.
+            </span>
+          )}
         </div>
         {!personId && (
           <div class="field-box">

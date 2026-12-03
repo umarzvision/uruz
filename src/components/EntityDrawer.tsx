@@ -4,6 +4,7 @@ import { getStatusMeta } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
 import { formatRussianDate, getDushanbeParts } from '../lib/time';
 import { Dialog } from './Dialog';
+import { PersonEditCard } from './PersonEditCard';
 
 export type EntityTarget =
   | { kind: 'client'; id: string }
@@ -24,7 +25,7 @@ export function EntityDrawer({
   onOpenShoot,
   onOpenDirectories,
 }: EntityDrawerProps) {
-  const { data, conflictsByShoot, now } = useApp();
+  const { data, conflictsByShoot, now, canEditShoots } = useApp();
   if (!target) return null;
 
   const todayStr = getDushanbeParts(now).dateStr;
@@ -77,6 +78,9 @@ export function EntityDrawer({
 
   return (
     <Dialog open={Boolean(target)} onClose={onClose} title={title} subtitle={subtitle} variant="sheet">
+      {personEntity && canEditShoots && (
+        <PersonEditCard key={personEntity.id} person={personEntity} shootCount={shoots.length} onDeleted={onClose} />
+      )}
       {personEntity?.phone && (
         <div class="sub-action-bar" style={{ marginBottom: '14px', padding: 0 }}>
           <a href={buildTelHref(personEntity.phone)} class="btn btn-sm btn-primary">

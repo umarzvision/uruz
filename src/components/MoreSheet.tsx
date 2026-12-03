@@ -30,6 +30,7 @@ import { Dialog } from './Dialog';
 import type { InsightsTab } from './InsightsModal';
 import { AddMemberCard, ChangePasswordCard, MemberAccessActions, useTeamAccounts } from './TeamAccess';
 import { displayLogin } from '../lib/teamAdmin';
+import { PersonPhotoEditor } from './PersonAvatar';
 
 interface MoreSheetProps {
   open: boolean;
@@ -645,7 +646,11 @@ export function MoreSheet({
               <div class="team-roles-list">
                 {data.profiles.map((prof) => (
                   <div key={prof.id} class="team-role-row team-role-row--col">
-                    <div class="team-role-info">
+                    <div class="team-role-info team-role-info--avatar">
+                      {(() => {
+                        const linkedPerson = data.people.find((p) => p.id === prof.person_id);
+                        return linkedPerson ? <PersonPhotoEditor person={linkedPerson} /> : null;
+                      })()}
                       <strong>{prof.full_name || prof.email}</strong>
                       {prof.role === 'pending' && <span class="pending-badge">новый — выдайте роль</span>}
                       <span class="meta-muted"> · {displayLogin(prof.email)}</span>

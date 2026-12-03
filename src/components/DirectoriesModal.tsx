@@ -377,7 +377,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
       {tab === 'people' && (
         <div class="settings-stack">
           {canEditShoots && (
-            <p class="meta-muted">Нажмите на кружок 📷, чтобы загрузить фото сотрудника — его увидят операторы и авторы в карточке задания.</p>
+            <p class="meta-muted">Нажмите на кружок 📷, чтобы загрузить фото. Нажмите на имя, чтобы изменить имя, роль, телефон или удалить тестовую запись.</p>
           )}
           <div class="entity-list">
             {data.people.map((p) => {

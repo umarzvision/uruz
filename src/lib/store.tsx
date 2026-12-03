@@ -33,6 +33,7 @@ import {
   showImmediateNotification,
 } from './notifications';
 import { normalizeTjPhone } from './phone';
+import { deletePersonPhoto } from './photos';
 import {
   clearCachedData,
   createEmptyData,
@@ -100,6 +101,8 @@ interface AppContextValue {
   mergeClients: (sourceId: string, targetId: string) => Promise<void>;
   upsertPerson: (person: Partial<PersonEntity> & { full_name: string }) => Promise<PersonEntity>;
   mergePeople: (sourceId: string, targetId: string) => Promise<void>;
+  /** Удалить человека из справочника (только если у него нет съёмок и нет аккаунта). */
+  deletePerson: (personId: string) => Promise<void>;
   upsertContact: (contact: Partial<ContactEntity> & { name: string }) => Promise<ContactEntity>;
   applyFormatChecklistToShoot: (shootId: string, formatId: string) => Promise<void>;
   trashedShoots: Shoot[];
@@ -1154,6 +1157,33 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     [data.people, enqueueAndSync, supabase, session]
   );
 
+  const deletePerson = useCallback(
+    async (personId: string) => {
+      const person = data.people.find((p) => p.id === personId);
+      if (!person) return;
+      const usedInShoots = data.shoots.some(
+        (s) =>
+          s.host_ids.includes(personId) ||
+          (s.operator_ids ?? []).includes(personId) ||
+          s.crew.some((c) => c.person_id === personId)
+      );
+      if (usedInShoots) throw new Error('У человека есть съёмки — объедините его с другим в «Справочниках».');
+      if (data.profiles.some((p) => p.person_id === personId)) {
+        throw new Error('К этому имени привязан аккаунт — сначала отвяжите его в «Команде».');
+      }
+      if (supabase && session) {
+        const { error } = await supabase.from('people').delete().eq('id', personId);
+        if (error) throw new Error(error.message);
+      }
+      setData((prev) => ({ ...prev, people: prev.people.filter((p) => p.id !== personId) }));
+      if (person.photo_path && !person.photo_path.startsWith('data:')) {
+        await deletePersonPhoto(person.photo_path).catch(() => undefined);
+      }
+      triggerHaptic(12);
+    },
+    [data.people, data.shoots, data.profiles, supabase, session]
+  );
+
   const upsertContact = useCallback(
     async (contact: Partial<ContactEntity> & { name: string }): Promise<ContactEntity> => {
       const nowIso = new Date().toISOString();
@@ -1417,6 +1447,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     mergeClients,
     upsertPerson,
     mergePeople,
+    deletePerson,
     upsertContact,
     applyFormatChecklistToShoot,
     trashedShoots,

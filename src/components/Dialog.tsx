@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useId, useRef } from 'preact/hooks';
+import { Icon } from './Icons';
 
 interface DialogProps {
   open: boolean;
@@ -119,7 +120,7 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
             onClick={closeAnimated}
             aria-label="Закрыть"
           >
-            ✕
+            <Icon name="close" />
           </button>
         </header>
         <div class="dialog-body">{children}</div>

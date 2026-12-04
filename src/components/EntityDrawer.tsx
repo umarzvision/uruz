@@ -5,6 +5,7 @@ import { useApp } from '../lib/store';
 import { formatRussianDate, getDushanbeParts } from '../lib/time';
 import { Dialog } from './Dialog';
 import { PersonEditCard } from './PersonEditCard';
+import { Icon } from './Icons';
 
 export type EntityTarget =
   | { kind: 'client'; id: string }
@@ -84,7 +85,7 @@ export function EntityDrawer({
       {personEntity?.phone && (
         <div class="sub-action-bar" style={{ marginBottom: '14px', padding: 0 }}>
           <a href={buildTelHref(personEntity.phone)} class="btn btn-sm btn-primary">
-            📞 {personEntity.phone}
+            <Icon name="phone" /> {personEntity.phone}
           </a>
           <a
             href={buildWhatsAppHref(personEntity.phone)}
@@ -109,7 +110,7 @@ export function EntityDrawer({
                 </div>
                 {c.phone && (
                   <a href={buildTelHref(c.phone)} class="btn btn-sm btn-secondary">
-                    📞 {c.phone}
+                    <Icon name="phone" /> {c.phone}
                   </a>
                 )}
               </div>
@@ -155,7 +156,7 @@ export function EntityDrawer({
                   <div class="shoot-row-main">
                     <div class="shoot-row-top">
                       <span class="shoot-row-title">{s.topic}</span>
-                      {hasConflict && <span title="Конфликт расписания">⚠️</span>}
+                      {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
                     </div>
                     <div class="shoot-row-sub">
                       {formatRussianDate(s.date, { withYear: true })} · {st.label}
@@ -179,7 +180,7 @@ export function EntityDrawer({
               onOpenDirectories();
             }}
           >
-            📚 Открыть справочники
+            <Icon name="book" /> Открыть справочники
           </button>
         </div>
       )}

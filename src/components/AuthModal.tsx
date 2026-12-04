@@ -3,6 +3,7 @@ import { useApp } from '../lib/store';
 import { BrandMark } from './BrandMark';
 import { loginToEmail } from '../lib/teamAdmin';
 import { LanguageFooter, useI18n } from '../lib/i18n';
+import { Icon } from './Icons';
 
 /** Переводит частые ошибки Supabase Auth на русский. */
 export function translateAuthError(message: string): string {
@@ -133,10 +134,10 @@ export function AuthScreen() {
             </div>
           )}
 
-          {error && <p class="form-error" role="alert">❌ {error}</p>}
+          {error && <p class="form-error" role="alert"><Icon name="warning" /> {error}</p>}
           {magicSent && (
             <p class="form-success" role="status">
-              ✓ Ссылка для входа отправлена на {email}. Откройте письмо на этом устройстве.
+              <Icon name="check" /> Ссылка для входа отправлена на {email}. Откройте письмо на этом устройстве.
             </p>
           )}
 

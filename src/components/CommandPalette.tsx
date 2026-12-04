@@ -8,6 +8,7 @@ import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 
 import type { InsightsTab } from './InsightsModal';
+import { Icon, type IconName } from './Icons';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -82,7 +83,7 @@ export function CommandPalette({
       ? [
           {
             id: 'cmd-new',
-            icon: '＋',
+            icon: 'plus' as IconName,
             label: 'Новая съёмка (разобрать саммари)',
             action: () => {
               onClose();
@@ -93,7 +94,7 @@ export function CommandPalette({
       : []),
     {
       id: 'cmd-today',
-      icon: '📅',
+      icon: 'date' as IconName,
       label: 'Съёмки сегодня',
       action: () => {
         onClose();
@@ -102,7 +103,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-week',
-      icon: '📆',
+      icon: 'calendar' as IconName,
       label: 'Съёмки на этой неделе',
       action: () => {
         onClose();
@@ -111,7 +112,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-mine',
-      icon: '👤',
+      icon: 'user' as IconName,
       label: 'Мои съёмки (где я назначен)',
       action: () => {
         onClose();
@@ -120,7 +121,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-conflicts',
-      icon: '⚠️',
+      icon: 'warning' as IconName,
       label: `Конфликты расписания${totalConflicts > 0 ? ` (${totalConflicts})` : ''}`,
       action: () => {
         onClose();
@@ -129,7 +130,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-dirs',
-      icon: '📚',
+      icon: 'book' as IconName,
       label: 'Справочники, чек-листы и объединение дублей',
       action: () => {
         onClose();
@@ -138,7 +139,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-deadlines',
-      icon: '🎬',
+      icon: 'clapper' as IconName,
       label: 'Дедлайны монтажа (что надо сдать)',
       action: () => {
         onClose();
@@ -147,7 +148,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-workload',
-      icon: '👥',
+      icon: 'users' as IconName,
       label: 'Нагрузка команды и свободные дни',
       action: () => {
         onClose();
@@ -156,7 +157,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-stats',
-      icon: '📊',
+      icon: 'chart' as IconName,
       label: 'Статистика съёмок',
       action: () => {
         onClose();
@@ -165,7 +166,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-backup',
-      icon: '💾',
+      icon: 'download' as IconName,
       label: 'Экспорт CSV / резервная копия JSON',
       action: () => {
         onClose();
@@ -174,7 +175,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-trash',
-      icon: '🗑',
+      icon: 'trash' as IconName,
       label: 'Корзина (удалённые за 30 дней)',
       action: () => {
         onClose();
@@ -183,7 +184,7 @@ export function CommandPalette({
     },
     {
       id: 'cmd-settings',
-      icon: '⚙️',
+      icon: 'settings' as IconName,
       label: 'Настройки, тема и уведомления',
       action: () => {
         onClose();
@@ -230,7 +231,7 @@ export function CommandPalette({
                     onOpenEntity({ kind: 'client', id: c.id });
                   }}
                 >
-                  🏢 {c.name}
+                  <Icon name="building" /> {c.name}
                 </button>
               ))}
               {matchingPeople.map((p) => (
@@ -243,7 +244,7 @@ export function CommandPalette({
                     onOpenEntity({ kind: 'person', id: p.id });
                   }}
                 >
-                  🎙 {p.full_name}
+                  <Icon name="mic" /> {p.full_name}
                 </button>
               ))}
               {matchingFormats.map((f) => (
@@ -256,7 +257,7 @@ export function CommandPalette({
                     onOpenEntity({ kind: 'format', id: f.id });
                   }}
                 >
-                  🎬 {f.name}
+                  <Icon name="clapper" /> {f.name}
                 </button>
               ))}
             </div>
@@ -292,7 +293,7 @@ export function CommandPalette({
                     <div class="shoot-row-main">
                       <div class="shoot-row-top">
                         <span class="shoot-row-title">{s.topic}</span>
-                        {hasConflict && <span title="Конфликт расписания">⚠️</span>}
+                        {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
                       </div>
                       <div class="shoot-row-sub">
                         {formatRussianDate(s.date, { withYear: false })} ·{' '}
@@ -313,7 +314,7 @@ export function CommandPalette({
             <div class="cmd-commands-list">
               {commands.map((cmd) => (
                 <button key={cmd.id} type="button" class="cmd-command-btn" onClick={cmd.action}>
-                  <span>{cmd.icon}</span>
+                  <Icon name={cmd.icon} />
                   <span>{cmd.label}</span>
                 </button>
               ))}

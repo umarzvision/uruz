@@ -5,6 +5,7 @@ import { useApp } from '../lib/store';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 import { PersonAvatar, PersonPhotoEditor } from './PersonAvatar';
+import { Icon } from './Icons';
 
 interface DirectoriesModalProps {
   open: boolean;
@@ -377,7 +378,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
       {tab === 'people' && (
         <div class="settings-stack">
           {canEditShoots && (
-            <p class="meta-muted">Нажмите на кружок 📷, чтобы загрузить фото. Нажмите на имя, чтобы изменить имя, роль, телефон или удалить тестовую запись.</p>
+            <p class="meta-muted">Нажмите на кружок <Icon name="photo" />, чтобы загрузить фото. Нажмите на имя, чтобы изменить имя, роль, телефон или удалить тестовую запись.</p>
           )}
           <div class="entity-list">
             {data.people.map((p) => {
@@ -522,7 +523,7 @@ export function DirectoriesModal({ open, onClose, onOpenEntity }: DirectoriesMod
                   </div>
                   {c.phone && (
                     <a href={buildTelHref(c.phone)} class="btn btn-sm btn-secondary">
-                      📞 {c.phone}
+                      <Icon name="phone" /> {c.phone}
                     </a>
                   )}
                 </div>

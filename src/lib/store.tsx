@@ -181,8 +181,8 @@ function loadLocalSavedViews(): SavedView[] {
     // ignore
   }
   return [
-    { id: 'preset-vip', name: '★ Ключевые заказчики', filters: { importance: 'vip' } },
-    { id: 'preset-high', name: '🔥 Срочные съёмки', filters: { priority: 'high' } },
+    { id: 'preset-vip', name: 'Ключевые заказчики', filters: { importance: 'vip' } },
+    { id: 'preset-high', name: 'Срочные съёмки', filters: { priority: 'high' } },
   ];
 }
 

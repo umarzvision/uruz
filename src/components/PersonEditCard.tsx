@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { PersonEntity } from '../types/domain';
 import { useApp } from '../lib/store';
 import { PersonPhotoEditor } from './PersonAvatar';
+import { Icon } from './Icons';
 
 type Kind = 'operator' | 'author' | 'both';
 
@@ -81,7 +82,7 @@ export function PersonEditCard({
     <form class="settings-card person-edit" onSubmit={save}>
       <div class="person-edit-head">
         <PersonPhotoEditor person={person} />
-        <p class="meta-muted">Нажмите на кружок 📷, чтобы загрузить или заменить фото.</p>
+        <p class="meta-muted">Нажмите на кружок <Icon name="photo" />, чтобы загрузить или заменить фото.</p>
       </div>
       <div class="form-grid-3">
         <div class="field-box">
@@ -104,7 +105,13 @@ export function PersonEditCard({
       {error && <p class="inline-warn">{error}</p>}
       <div class="settings-row-actions" style={{ marginTop: '8px' }}>
         <button type="submit" class="btn btn-sm btn-primary" disabled={busy || !dirty}>
-          {saved ? '✓ Сохранено' : 'Сохранить'}
+          {saved ? (
+            <>
+              <Icon name="check" /> Сохранено
+            </>
+          ) : (
+            'Сохранить'
+          )}
         </button>
         {canDelete &&
           (confirmDelete ? (
@@ -118,7 +125,7 @@ export function PersonEditCard({
             </>
           ) : (
             <button type="button" class="btn btn-sm btn-ghost" onClick={() => setConfirmDelete(true)}>
-              🗑 Удалить из списка
+              <Icon name="trash" /> Удалить из списка
             </button>
           ))}
       </div>

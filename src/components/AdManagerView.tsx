@@ -8,6 +8,7 @@ import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/
 import { uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
 import { SummaryInput, applyTemplateLabels } from './SummaryInput';
+import { Icon } from './Icons';
 
 export function AdManagerView() {
   const {
@@ -100,7 +101,7 @@ export function AdManagerView() {
       {unreadAlerts.map((n) => (
         <div key={n.id} class="ad-notif-banner" role="status">
           <div>
-            <strong>🔔 {n.title}</strong>
+            <strong><Icon name="bell" /> {n.title}</strong>
             {n.body && <div class="ad-notif-body">{n.body}</div>}
           </div>
           <button
@@ -116,13 +117,18 @@ export function AdManagerView() {
       <div class="ad-manager-card">
         {sentShoot ? (
           <div class="ad-done-box">
-            <div class="empty-hero-badge">✓ {t('Отправлено')}</div>
+            <div class="empty-hero-badge"><Icon name="check" /> {t('Отправлено')}</div>
             <h2 class="empty-hero-title">{t('Заявка отправлена админу')}</h2>
             <p class="empty-hero-text">
               {sentShoot.topic}
               {sentShoot.language ? ` · ${shootLanguageLabel(sentShoot.language, lang)}` : ''}
               {sentShoot.date ? ` · ${formatDayDate(sentShoot.date, lang)}` : ''}
-              {sentShoot.attachments.length ? ` · 📎 ${sentShoot.attachments.length}` : ''}
+              {sentShoot.attachments.length ? (
+                <>
+                  {' · '}
+                  <Icon name="clip" /> {sentShoot.attachments.length}
+                </>
+              ) : null}
             </p>
             <button
               type="button"
@@ -150,7 +156,7 @@ export function AdManagerView() {
 
             <AttachmentPicker files={files} onChange={setFiles} demo={isDemoMode} disabled={submitting} />
 
-            {submitError && <p class="form-error" role="alert">❌ {submitError}</p>}
+            {submitError && <p class="form-error" role="alert"><Icon name="warning" /> {submitError}</p>}
 
             <button
               type="submit"

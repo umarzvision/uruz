@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icons';
 import type { AttachmentLink } from '../types/domain';
 import { getSupabaseClient } from './supabase';
 
@@ -25,17 +26,17 @@ export function formatFileSize(bytes = 0): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.0', '')} МБ`;
 }
 
-export function fileIcon(name: string): string {
+export function fileIcon(name: string): IconName {
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
-  if (['pdf'].includes(ext)) return '📕';
-  if (['doc', 'docx', 'rtf', 'odt', 'txt', 'md'].includes(ext)) return '📄';
-  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return '📊';
-  if (['ppt', 'pptx', 'key', 'odp'].includes(ext)) return '📽';
-  if (['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'svg'].includes(ext)) return '🖼';
-  if (['zip', 'rar', '7z'].includes(ext)) return '🗜';
-  if (['mp3', 'm4a', 'wav'].includes(ext)) return '🎵';
-  if (['mp4', 'mov'].includes(ext)) return '🎬';
-  return '📎';
+  if (['pdf'].includes(ext)) return 'doc';
+  if (['doc', 'docx', 'rtf', 'odt', 'txt', 'md'].includes(ext)) return 'doc';
+  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return 'sheet';
+  if (['ppt', 'pptx', 'key', 'odp'].includes(ext)) return 'doc';
+  if (['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'svg'].includes(ext)) return 'image';
+  if (['zip', 'rar', '7z'].includes(ext)) return 'archive';
+  if (['mp3', 'm4a', 'wav'].includes(ext)) return 'audio';
+  if (['mp4', 'mov'].includes(ext)) return 'video';
+  return 'clip';
 }
 
 /** Проверяет файлы перед загрузкой. Возвращает текст ошибки или null. */

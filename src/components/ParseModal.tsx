@@ -18,6 +18,7 @@ import { SummaryInput, applyTemplateLabels } from './SummaryInput';
 
 const PARSE_PLACEHOLDER = 'Формат:\nЗаказчик:\nТема:\nАвтор:\nОператор:\nЯзык:\nАдрес:\nДата:\nВремя:\nКонтакт:';
 import { Dialog } from './Dialog';
+import { Icon } from './Icons';
 
 interface ParseModalProps {
   open: boolean;
@@ -254,7 +255,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
             autoFocus
             toolbarExtra={
               <button type="button" class="btn btn-sm btn-ghost" onClick={handlePasteClipboard}>
-                📋 Вставить из буфера
+                <Icon name="clipboard" /> Вставить из буфера
               </button>
             }
           />
@@ -273,7 +274,11 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
                   disabled={!rawText.trim() || llmLoading}
                   onClick={() => runClaudeParse(rawText)}
                 >
-                  {llmLoading ? 'Разбираем…' : '✨ Умный ввод'}
+                  {llmLoading ? 'Разбираем…' : (
+                    <>
+                      <Icon name="sparkle" /> Умный ввод
+                    </>
+                  )}
                 </button>
               )}
               <button
@@ -300,7 +305,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
           {(draft.warnings.length > 0 || needsLlmFallback(draft) || llmError) && (
             <div class="review-warnings">
               {draft.warnings.map((w, idx) => (
-                <p key={idx}>⚠️ {w}</p>
+                <p key={idx}><Icon name="warning" /> {w}</p>
               ))}
               {llmError && <p>ℹ️ {llmError}</p>}
               {needsLlmFallback(draft) && !draft.usedFallback && (
@@ -311,7 +316,11 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
                     disabled={llmLoading}
                     onClick={() => runClaudeParse(draft.rawText || rawText)}
                   >
-                    {llmLoading ? 'Умный ввод разбирает…' : '✨ Умный ввод'}
+                    {llmLoading ? 'Умный ввод разбирает…' : (
+                      <>
+                        <Icon name="sparkle" /> Умный ввод
+                      </>
+                    )}
                   </button>
                 </div>
               )}
@@ -337,7 +346,7 @@ export function ParseModal({ open, initialText = '', onClose, onSaved }: ParseMo
 
           {draftConflicts.length > 0 && (
             <div class="conflict-banner" role="alert">
-              <strong>⚠️ Конфликт расписания:</strong>
+              <strong><Icon name="warning" /> Конфликт расписания:</strong>
               {draftConflicts.map((c, idx) => (
                 <div key={idx}>
                   {c.personName}: {c.kind === 'overlap' ? 'пересечение по времени' : `перерыв всего ${c.gapMinutes} мин`} с «{c.otherShoot.topic}» ({c.otherShoot.time_start})

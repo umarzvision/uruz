@@ -6,6 +6,7 @@ import { getActualShoots } from '../lib/upcoming';
 import { formatDayDate, useI18n } from '../lib/i18n';
 import { useContentTranslation } from '../lib/contentTranslation';
 import { TaskCard } from './TaskCard';
+import { Icon } from './Icons';
 
 export type CrewKind = 'operator' | 'author';
 
@@ -83,7 +84,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
       {myAlerts.map((n) => (
         <div key={n.id} class="ad-notif-banner" role="status">
           <div>
-            <strong>🔔 {n.title}</strong>
+            <strong><Icon name="bell" /> {n.title}</strong>
             {n.body && <div class="ad-notif-body">{n.body}</div>}
           </div>
           <button type="button" class="btn btn-sm btn-secondary" onClick={() => markNotificationRead(n.id)}>
@@ -152,11 +153,11 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
               {assigned &&
                 (acked ? (
                   <div class="crew-ack is-done" role="status">
-                    ✓ {t('Вы подтвердили')} · {acked}
+                    <Icon name="check" /> {t('Вы подтвердили')} · {acked}
                   </div>
                 ) : (
                   <button type="button" class="btn btn-primary crew-ack" onClick={(e) => handleAcknowledge(e, hero)}>
-                    👍 {t('Получил, ознакомился')}
+                    <Icon name="check" /> {t('Получил, ознакомился')}
                   </button>
                 ))}
             </TaskCard>
@@ -180,7 +181,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                 </div>
                 <div class="crew-row-main">
                   <span class="crew-row-person">
-                    🎥 {ops.length ? ops.map(nameOf).join(', ') : '—'} · ✍️{' '}
+                    <Icon name="camera" /> {ops.length ? ops.map(nameOf).join(', ') : '—'} · <Icon name="mic" />{' '}
                     {hosts.length ? hosts.map(nameOf).join(', ') : '—'}
                   </span>
                   <span class="crew-row-topic">
@@ -190,7 +191,12 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                       <span class="status-dot" style={{ backgroundColor: st.color }} />
                     )}
                     {tr(s.topic)}
-                    {s.attachments.length > 0 ? ' · 📎' : ''}
+                    {s.attachments.length > 0 && (
+                      <>
+                        {' · '}
+                        <Icon name="clip" />
+                      </>
+                    )}
                   </span>
                 </div>
               </button>

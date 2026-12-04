@@ -28,7 +28,7 @@ import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 import { ShootEditModal, type ShootEditFocus } from './ShootEditModal';
 import { describeShootChanges } from '../lib/shootEdit';
-import { CameraIcon, MicIcon, PinIcon } from './Icons';
+import { Icon, CameraIcon, MicIcon, PinIcon } from './Icons';
 
 interface ShootDetailsProps {
   shoot: Shoot | null;
@@ -90,7 +90,7 @@ export function ShootDetailsPanel({
           openEdit(focus);
         }}
       >
-        ✎
+        <Icon name="edit" />
       </button>
     ) : null;
 
@@ -161,14 +161,14 @@ export function ShootDetailsPanel({
               flashToast('Заявка принята, менеджеру отправлено уведомление');
             }}
           >
-            ✓ Принять заявку
+            <Icon name="check" /> Принять заявку
           </button>
         </div>
       )}
 
       {shootConflicts.length > 0 && (
         <div class="conflict-banner" role="alert">
-          <strong>⚠️ Конфликт расписания:</strong>
+          <strong><Icon name="warning" /> Конфликт расписания:</strong>
           {shootConflicts.map((c, idx) => (
             <div key={idx} class="conflict-row">
               <span>
@@ -186,10 +186,10 @@ export function ShootDetailsPanel({
           {canEditShoots && (
             <div class="conflict-actions">
               <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit('time')}>
-                🕒 Изменить время
+                <Icon name="clock" /> Изменить время
               </button>
               <button type="button" class="btn btn-sm btn-ghost" onClick={() => openEdit('people')}>
-                👥 Сменить людей
+                <Icon name="users" /> Сменить людей
               </button>
             </div>
           )}
@@ -204,7 +204,7 @@ export function ShootDetailsPanel({
             style={{ '--pill-color': resolved.format.color } as Record<string, string>}
             onClick={() => onOpenEntity({ kind: 'format', id: resolved.format!.id })}
           >
-            🎬 {resolved.format.name}
+            <Icon name="clapper" /> {resolved.format.name}
           </button>
         ) : canEditShoots ? (
           <button type="button" class="entity-chip entity-chip--add" onClick={() => openEdit('format')}>
@@ -220,7 +220,7 @@ export function ShootDetailsPanel({
             class="entity-chip"
             onClick={() => onOpenEntity({ kind: 'client', id: resolved.client!.id })}
           >
-            🏢 {resolved.client.name}
+            <Icon name="building" /> {resolved.client.name}
           </button>
         ) : (
           canEditShoots && (
@@ -232,7 +232,7 @@ export function ShootDetailsPanel({
 
         {canEditShoots && (
           <button type="button" class="entity-chip entity-chip--edit" onClick={() => openEdit()}>
-            ✎ {t('Изменить')}
+            <Icon name="edit" /> {t('Изменить')}
           </button>
         )}
       </div>
@@ -257,7 +257,7 @@ export function ShootDetailsPanel({
             }
           }}
         >
-          <span class="de-icon" aria-hidden="true">📅</span>
+          <span class="de-icon" aria-hidden="true"><Icon name="date" /></span>
           <span class="de-content">
             <span class="de-label">{t('Дата и время')}</span>
             <span class="de-value">
@@ -336,7 +336,7 @@ export function ShootDetailsPanel({
         )}
 
         <div class="detail-entity-row detail-entity-row--static">
-          <span class="de-icon" aria-hidden="true">🗣</span>
+          <span class="de-icon" aria-hidden="true"><Icon name="speaker" /></span>
           <span class="de-content">
             <span class="de-label">{t('Язык съёмки')}</span>
             {canEditShoots ? (
@@ -402,7 +402,7 @@ export function ShootDetailsPanel({
               <option value="">± Автор</option>
               {data.people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {liveShoot.host_ids.includes(p.id) ? `✓ ${p.full_name}` : p.full_name}
+                  {liveShoot.host_ids.includes(p.id) && <Icon name="check" />} {p.full_name}
                 </option>
               ))}
             </select>
@@ -445,7 +445,7 @@ export function ShootDetailsPanel({
               <option value="">± Оператор</option>
               {data.people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {(liveShoot.operator_ids ?? []).includes(p.id) ? `✓ ${p.full_name}` : p.full_name}
+                  {(liveShoot.operator_ids ?? []).includes(p.id) && <Icon name="check" />} {p.full_name}
                 </option>
               ))}
             </select>
@@ -466,7 +466,7 @@ export function ShootDetailsPanel({
 
         {!resolved.contact && canEditShoots && (
           <button type="button" class="detail-entity-row detail-entity-row--add" onClick={() => openEdit('contact')}>
-            <span class="de-icon" aria-hidden="true">📞</span>
+            <span class="de-icon" aria-hidden="true"><Icon name="phone" /></span>
             <span class="de-content">
               <span class="de-value">＋ {t('Контакт')}</span>
             </span>
@@ -481,7 +481,7 @@ export function ShootDetailsPanel({
               class="detail-entity-row"
               onClick={() => setShowPhoneActions((v) => !v)}
             >
-              <span class="de-icon" aria-hidden="true">📞</span>
+              <span class="de-icon" aria-hidden="true"><Icon name="phone" /></span>
               <span class="de-content">
                 <span class="de-label">
                   {t('Контакт')} · {[resolved.contact.name, resolved.contact.role].filter(Boolean).join(', ')}
@@ -579,7 +579,13 @@ export function ShootDetailsPanel({
                   class={`seg-btn ${liveShoot.importance === imp ? 'is-active' : ''}`}
                   onClick={() => updateShoot(liveShoot.id, { importance: imp }, 'importance_changed')}
                 >
-                  {IMPORTANCE_META[imp].star ? '★ VIP' : IMPORTANCE_META[imp].label}
+                  {IMPORTANCE_META[imp].star ? (
+                    <>
+                      <Icon name="star" /> VIP
+                    </>
+                  ) : (
+                    IMPORTANCE_META[imp].label
+                  )}
                 </button>
               ))}
             </div>
@@ -670,10 +676,10 @@ export function ShootDetailsPanel({
       {/* Actions */}
       <div class="details-actions-grid">
         <button type="button" class="btn btn-sm btn-secondary" onClick={handleShareSummary}>
-          ↗ Поделиться
+          <Icon name="share" /> Поделиться
         </button>
         <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportIcs}>
-          📆 В календарь (.ics)
+          <Icon name="calendar" /> В календарь (.ics)
         </button>
         {canEditShoots && (
           <>
@@ -689,14 +695,14 @@ export function ShootDetailsPanel({
               ⧉ Дублировать
             </button>
             <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit()}>
-              ✎ Редактировать
+              <Icon name="edit" /> Редактировать
             </button>
             <button
               type="button"
               class="btn btn-sm btn-secondary"
               onClick={() => setEditState({ mode: 'reschedule' })}
             >
-              🕒 Перенести
+              <Icon name="clock" /> Перенести
             </button>
             {liveShoot.status !== 'cancelled' && (
               <button
@@ -895,7 +901,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
               {busy ? 'Загружаем…' : `Загрузить (${files.length})`}
             </button>
           )}
-          {error && <p class="form-error">❌ {error}</p>}
+          {error && <p class="form-error"><Icon name="warning" /> {error}</p>}
         </>
       )}
     </div>
@@ -930,7 +936,13 @@ export function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
             <span key={id} class={`ack-chip ${at ? 'is-done' : ''}`}>
               <PersonAvatar person={person} size={22} />
               {person.full_name.split(' ')[0]}
-              <span class="ack-state">{at ? `✓ ${time}` : t('ещё не подтвердил')}</span>
+              <span class="ack-state">{at ? (
+                  <>
+                    <Icon name="check" /> {time}
+                  </>
+                ) : (
+                  t('ещё не подтвердил')
+                )}</span>
             </span>
           );
         })}

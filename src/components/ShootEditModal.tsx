@@ -20,6 +20,7 @@ import { useApp } from '../lib/store';
 import { addDaysToDateStr, formatRussianDate, getDushanbeParts } from '../lib/time';
 import { useI18n } from '../lib/i18n';
 import { Dialog } from './Dialog';
+import { Icon } from './Icons';
 
 export type ShootEditFocus = 'date' | 'time' | 'format' | 'client' | 'topic' | 'people' | 'address' | 'contact';
 
@@ -167,7 +168,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
             aria-pressed={on}
             onClick={() => toggle(key, p.id)}
           >
-            {on ? '✓ ' : ''}
+            {on && <Icon name="check" />}{on ? ' ' : ''}
             {p.full_name}
           </button>
         );
@@ -177,7 +178,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
 
   const whenSection = (
     <section class="edit-section">
-      <h3 class="edit-section-title">🕒 {t('Когда')}</h3>
+      <h3 class="edit-section-title"><Icon name="clock" /> {t('Когда')}</h3>
       <div class="edit-when-grid">
         <div class="field-box edit-when-date">
           <label for="edit-date">{t('Дата')}</label>
@@ -313,7 +314,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
         {!isReschedule && (
           <>
             <section class="edit-section">
-              <h3 class="edit-section-title">🎬 {t('Что снимаем')}</h3>
+              <h3 class="edit-section-title"><Icon name="clapper" /> {t('Что снимаем')}</h3>
               <div class="form-grid-2">
                 <div class="field-box">
                   <label for="edit-format">{t('Формат')}</label>
@@ -391,7 +392,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
             </section>
 
             <section class="edit-section" id="edit-people" tabIndex={-1}>
-              <h3 class="edit-section-title">👥 {t('Кто')}</h3>
+              <h3 class="edit-section-title"><Icon name="users" /> {t('Кто')}</h3>
               <span class="control-label">{t('Авторы')}</span>
               {peopleChips('hostIds', (p) => p.is_host)}
               <span class="control-label">{t('Операторы')}</span>
@@ -406,7 +407,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
             </section>
 
             <section class="edit-section">
-              <h3 class="edit-section-title">📍 {t('Где')}</h3>
+              <h3 class="edit-section-title"><Icon name="pin" /> {t('Где')}</h3>
               <div class="form-grid-2">
                 <div class="field-box">
                   <label for="edit-address">{t('Адрес')}</label>
@@ -432,7 +433,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
             </section>
 
             <section class="edit-section">
-              <h3 class="edit-section-title">📞 {t('Контакт')}</h3>
+              <h3 class="edit-section-title"><Icon name="phone" /> {t('Контакт')}</h3>
               <div class="form-grid-3 edit-contact-grid">
                 <div class="field-box">
                   <label for="edit-contact">Телефон</label>
@@ -513,7 +514,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
 
         {conflicts.length > 0 && (
           <div class="conflict-banner" role="alert">
-            <strong>⚠️ После изменения будет конфликт:</strong>
+            <strong><Icon name="warning" /> После изменения будет конфликт:</strong>
             {conflicts.map((c, idx) => (
               <div key={idx}>
                 {c.personName}: {c.kind === 'overlap' ? 'пересечение по времени' : `перерыв всего ${c.gapMinutes} мин`} с «
@@ -555,7 +556,7 @@ export function ShootEditModal({ open, shoot, mode = 'edit', focus, onClose, onS
         {(errors.length > 0 || error) && (
           <div class="form-error">
             {[...errors, error].filter(Boolean).map((msg) => (
-              <div key={msg}>❌ {msg}</div>
+              <div key={msg}><Icon name="warning" /> {msg}</div>
             ))}
           </div>
         )}

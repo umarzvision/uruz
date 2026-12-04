@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { addDaysToDateStr, getDushanbeParts } from '../lib/time';
 import { useI18n, type Lang } from '../lib/i18n';
+import { Icon } from './Icons';
 
 interface SummaryInputProps {
   id: string;
@@ -145,7 +146,7 @@ export function SummaryInput({
             class={`seg-btn ${tab === 'write' ? 'is-active' : ''}`}
             onClick={() => setTab('write')}
           >
-            ✏️ {t('Заполнить')}
+            <Icon name="edit" /> {t('Заполнить')}
           </button>
           <button
             type="button"
@@ -154,7 +155,7 @@ export function SummaryInput({
             class={`seg-btn ${tab === 'example' ? 'is-active' : ''}`}
             onClick={() => setTab('example')}
           >
-            👀 {t('Пример')}
+            <Icon name="eye" /> {t('Пример')}
           </button>
         </div>
         {tab === 'write' && toolbarExtra}
@@ -191,7 +192,11 @@ export function SummaryInput({
           </pre>
           <div class="summary-example-actions">
             <button type="button" class="btn btn-sm btn-secondary" onClick={copyExample}>
-              {copied ? `✓ ${t('Скопировано')}` : `📋 ${t('Копировать пример')}`}
+              {copied ? (
+                <><Icon name="check" /> {t('Скопировано')}</>
+              ) : (
+                <><Icon name="clipboard" /> {t('Копировать пример')}</>
+              )}
             </button>
             <button type="button" class="btn btn-sm btn-primary" onClick={() => setTab('write')}>
               ← {t('Вернуться и заполнить')}

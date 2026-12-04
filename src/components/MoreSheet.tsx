@@ -31,6 +31,7 @@ import type { InsightsTab } from './InsightsModal';
 import { AddMemberCard, ChangePasswordCard, MemberAccessActions, MissingPersonFix, useTeamAccounts } from './TeamAccess';
 import { displayLogin } from '../lib/teamAdmin';
 import { PersonPhotoEditor } from './PersonAvatar';
+import { Icon } from './Icons';
 
 interface MoreSheetProps {
   open: boolean;
@@ -208,7 +209,7 @@ export function MoreSheet({
                 class={`status-choice ${showFilterBar ? 'is-active' : ''}`}
                 onClick={() => setShowFilterBar((v) => !v)}
               >
-                ⚙ Фильтры
+                <Icon name="settings" /> Фильтры
               </button>
             </div>
           )}
@@ -381,8 +382,8 @@ export function MoreSheet({
                     <div class="shoot-row-main">
                       <div class="shoot-row-top">
                         <span class="shoot-row-title">{s.topic}</span>
-                        {s.importance === 'vip' && <span class="vip-star">★</span>}
-                        {hasConflict && <span title="Конфликт расписания">⚠️</span>}
+                        {s.importance === 'vip' && <span class="vip-star"><Icon name="star" /></span>}
+                        {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
                       </div>
                       <div class="shoot-row-sub">
                         {formatRussianDate(s.date, { withYear: false })} ·{' '}
@@ -443,7 +444,7 @@ export function MoreSheet({
                     onOpenDirectories();
                   }}
                 >
-                  📚 Справочники
+                  <Icon name="book" /> Справочники
                 </button>
                 <button
                   type="button"
@@ -453,7 +454,7 @@ export function MoreSheet({
                     onOpenInsights('deadlines');
                   }}
                 >
-                  🎬 Монтаж
+                  <Icon name="clapper" /> Монтаж
                 </button>
                 <button
                   type="button"
@@ -463,7 +464,7 @@ export function MoreSheet({
                     onOpenInsights('workload');
                   }}
                 >
-                  👥 Нагрузка
+                  <Icon name="users" /> Нагрузка
                 </button>
                 <button
                   type="button"
@@ -473,7 +474,7 @@ export function MoreSheet({
                     onOpenInsights('stats');
                   }}
                 >
-                  📊 Статистика
+                  <Icon name="chart" /> Статистика
                 </button>
                 <button
                   type="button"
@@ -483,7 +484,7 @@ export function MoreSheet({
                     onOpenInsights('backup');
                   }}
                 >
-                  💾 Экспорт / Импорт
+                  <Icon name="download" /> Экспорт / Импорт
                 </button>
                 <button
                   type="button"
@@ -493,7 +494,7 @@ export function MoreSheet({
                     onOpenInsights('trash');
                   }}
                 >
-                  🗑 Корзина
+                  <Icon name="trash" /> Корзина
                 </button>
               </div>
             </div>
@@ -569,7 +570,7 @@ export function MoreSheet({
             <h3 class="entity-section-title">Календарь .ics (Apple / Google Calendar)</h3>
             <div class="settings-row-actions">
               <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportAllIcs}>
-                📆 Скачать все съёмки (.ics)
+                <Icon name="calendar" /> Скачать все съёмки (.ics)
               </button>
             </div>
             {icsSubscribeUrl && (
@@ -628,7 +629,7 @@ export function MoreSheet({
             {!isDemoMode && (
               <div class="settings-row-actions">
                 <button type="button" class="btn btn-sm btn-secondary" onClick={refreshFromRemote}>
-                  ↻ Синхронизировать
+                  <Icon name="refresh" /> Синхронизировать
                 </button>
                 <ChangePasswordCard />
                 <button type="button" class="btn btn-sm btn-danger-ghost" onClick={signOut}>
@@ -665,7 +666,7 @@ export function MoreSheet({
                           })
                         }
                       >
-                        {prof.role === 'pending' && <option value="pending">⏳ Ожидает доступа</option>}
+                        {prof.role === 'pending' && <option value="pending">Ожидает доступа</option>}
                         <option value="admin">Админ</option>
                         <option value="ad_manager">Рекламный менеджер</option>
                         <option value="operator">Оператор</option>

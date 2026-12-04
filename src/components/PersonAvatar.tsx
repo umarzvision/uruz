@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { PersonEntity } from '../types/domain';
 import { deletePersonPhoto, uploadPersonPhoto, usePersonPhoto } from '../lib/photos';
 import { useApp } from '../lib/store';
+import { Icon } from './Icons';
 
 const AVATAR_COLORS = ['#F25C19', '#2563EB', '#16A34A', '#9333EA', '#DB2777', '#0891B2', '#CA8A04', '#4B5563'];
 
@@ -85,12 +86,12 @@ export function PersonPhotoEditor({ person }: { person: PersonEntity }) {
       >
         <PersonAvatar person={person} size={40} />
         <span class="photo-editor-badge" aria-hidden="true">
-          {busy ? '…' : '📷'}
+          {busy ? '…' : <Icon name="photo" />}
         </span>
       </button>
       {person.photo_path && !busy && (
         <button type="button" class="photo-editor-remove" onClick={removePhoto} title="Убрать фото">
-          ✕
+          <Icon name="close" />
         </button>
       )}
       <input

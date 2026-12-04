@@ -16,6 +16,7 @@ import { downloadTextFile, getStatusMeta, resolveShootEntities } from '../lib/sh
 import { useApp } from '../lib/store';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
+import { Icon } from './Icons';
 
 export type InsightsTab = 'deadlines' | 'workload' | 'stats' | 'backup' | 'trash';
 
@@ -108,7 +109,7 @@ export function InsightsModal({
       variant="sheet"
     >
       {notice && <div class="inline-toast" style={{ marginBottom: '10px' }}>{notice}</div>}
-      {errorMsg && <p class="form-error" style={{ marginBottom: '10px' }}>❌ {errorMsg}</p>}
+      {errorMsg && <p class="form-error" style={{ marginBottom: '10px' }}><Icon name="warning" /> {errorMsg}</p>}
 
       <div class="pill-scroller" style={{ marginBottom: '14px' }}>
         <button
@@ -116,35 +117,35 @@ export function InsightsModal({
           class={`status-choice ${tab === 'deadlines' ? 'is-active' : ''}`}
           onClick={() => setTab('deadlines')}
         >
-          🎬 Монтаж ({deadlines.length})
+          <Icon name="clapper" /> Монтаж ({deadlines.length})
         </button>
         <button
           type="button"
           class={`status-choice ${tab === 'workload' ? 'is-active' : ''}`}
           onClick={() => setTab('workload')}
         >
-          👥 Нагрузка
+          <Icon name="users" /> Нагрузка
         </button>
         <button
           type="button"
           class={`status-choice ${tab === 'stats' ? 'is-active' : ''}`}
           onClick={() => setTab('stats')}
         >
-          📊 Статистика
+          <Icon name="chart" /> Статистика
         </button>
         <button
           type="button"
           class={`status-choice ${tab === 'backup' ? 'is-active' : ''}`}
           onClick={() => setTab('backup')}
         >
-          💾 Экспорт / Импорт
+          <Icon name="download" /> Экспорт / Импорт
         </button>
         <button
           type="button"
           class={`status-choice ${tab === 'trash' ? 'is-active' : ''}`}
           onClick={() => setTab('trash')}
         >
-          🗑 Корзина ({trashedShoots.length})
+          <Icon name="trash" /> Корзина ({trashedShoots.length})
         </button>
       </div>
 
@@ -154,7 +155,7 @@ export function InsightsModal({
             Лента «что надо сдать» — съёмки со статусом «Отснято», «В монтаже» или заданным дедлайном.
           </p>
           {deadlines.length === 0 ? (
-            <p class="muted-empty">Все отснятые материалы сданы 🎉</p>
+            <p class="muted-empty">Все отснятые материалы сданы <Icon name="party" /></p>
           ) : (
             <div class="day-shoots-list">
               {deadlines.map(({ shoot, effectiveDeadline, isOverdue, daysLeft }) => {
@@ -190,7 +191,7 @@ export function InsightsModal({
                         class="btn btn-sm btn-secondary"
                         onClick={() => updateShoot(shoot.id, { status: 'delivered' }, 'status_changed')}
                       >
-                        ✓ Сдано
+                        <Icon name="check" /> Сдано
                       </button>
                     )}
                   </div>
@@ -316,10 +317,10 @@ export function InsightsModal({
             </p>
             <div class="settings-row-actions">
               <button type="button" class="btn btn-sm btn-primary" onClick={handleExportCsv}>
-                📄 Экспорт CSV
+                <Icon name="doc" /> Экспорт CSV
               </button>
               <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportJson}>
-                💾 Резервная копия JSON
+                <Icon name="download" /> Резервная копия JSON
               </button>
             </div>
           </div>
@@ -379,7 +380,7 @@ export function InsightsModal({
                           flash('Удалено навсегда');
                         }}
                       >
-                        ✕
+                        <Icon name="close" />
                       </button>
                     </div>
                   )}

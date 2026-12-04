@@ -10,6 +10,7 @@ import {
   validateAttachmentFiles,
 } from '../lib/attachments';
 import { useI18n } from '../lib/i18n';
+import { Icon } from './Icons';
 
 interface PickerProps {
   files: File[];
@@ -73,7 +74,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >
-        📎 {t('Прикрепить файлы')}
+        <Icon name="clip" /> {t('Прикрепить файлы')}
       </button>
       <span class="attach-hint">
         {t('Пресс-релиз, инфо, логотипы от заказчика')} · до {demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB} МБ
@@ -84,7 +85,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
           {files.map((f, idx) => (
             <li key={`${f.name}-${f.size}`} class="attach-item">
               <span class="attach-icon" aria-hidden="true">
-                {fileIcon(f.name)}
+                <Icon name={fileIcon(f.name)} />
               </span>
               <span class="attach-name">{f.name}</span>
               <span class="attach-size">{formatFileSize(f.size)}</span>
@@ -95,7 +96,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
                 disabled={disabled}
                 onClick={() => onChange(files.filter((_, i) => i !== idx))}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </li>
           ))}
@@ -157,7 +158,7 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
           return (
             <li key={key} class="attach-item" onClick={(e) => e.stopPropagation()}>
               <span class="attach-icon" aria-hidden="true">
-                {fileIcon(att.label)}
+                <Icon name={fileIcon(att.label)} />
               </span>
               <button
                 type="button"
@@ -187,7 +188,7 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
                   title="Удалить"
                   onClick={() => onRemove(att)}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               )}
             </li>

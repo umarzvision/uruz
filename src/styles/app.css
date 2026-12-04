@@ -3687,3 +3687,24 @@ textarea {
 .crew-card .bento-format {
   letter-spacing: -0.01em;
 }
+
+/* ===== Собственные иконки ===== */
+.a-icon:not([width]) {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.a-icon {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.with-icon > .a-icon {
+  vertical-align: 0;
+}

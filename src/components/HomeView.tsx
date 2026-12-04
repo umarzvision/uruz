@@ -5,6 +5,7 @@ import { TaskCard } from './TaskCard';
 import { AcknowledgementsBlock } from './ShootDetailsModal';
 import { getWeekBounds } from '../lib/time';
 import { getActualShoots } from '../lib/upcoming';
+import { Icon } from './Icons';
 
 interface HomeViewProps {
   onOpenShoot: (shoot: Shoot) => void;
@@ -87,7 +88,12 @@ export function HomeView({
               onClick={() => onOpenShoot(pendingOrders[0])}
             >
               {pendingOrders[0].topic}
-              {pendingOrders[0].attachments?.length ? ` · 📎 ${pendingOrders[0].attachments.length}` : ''}
+              {pendingOrders[0].attachments?.length ? (
+                <>
+                  {' · '}
+                  <Icon name="clip" /> {pendingOrders[0].attachments.length}
+                </>
+              ) : null}
             </button>
           </div>
           <button
@@ -95,7 +101,7 @@ export function HomeView({
             class="btn btn-sm btn-primary"
             onClick={() => acceptShootOrder(pendingOrders[0].id)}
           >
-            ✓ Принять
+            <Icon name="check" /> Принять
           </button>
         </div>
       )}

@@ -4,6 +4,7 @@ import type { PersonEntity, Profile, UserRole } from '../types/domain';
 import { useApp } from '../lib/store';
 import { getSupabaseClient } from '../lib/supabase';
 import { appUrl, suggestLogin, teamAdmin, type TeamAccount } from '../lib/teamAdmin';
+import { Icon } from './Icons';
 
 type Credential =
   | { kind: 'link'; name: string; link: string }
@@ -74,7 +75,7 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
       <div class="cred-head">
         <strong>Вход для {cred.name}</strong>
         <button type="button" class="attach-remove" onClick={onClose} aria-label="Закрыть">
-          ✕
+          <Icon name="close" />
         </button>
       </div>
 
@@ -106,14 +107,14 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
 
       <div class="settings-row-actions">
         <a class="btn btn-sm btn-tg" href={telegramShareUrl(tgUrl, tgText)} target="_blank" rel="noopener noreferrer">
-          ✈️ Telegram
+          <Icon name="telegram" /> Telegram
         </a>
         <a class="btn btn-sm btn-wa" href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer">
-          💬 WhatsApp
+          <Icon name="chat" /> WhatsApp
         </a>
         {hasMobileShare() && (
           <button type="button" class="btn btn-sm btn-secondary" onClick={() => nativeShare('Вход в Anjom', shareText)}>
-            ↗ Ещё…
+            <Icon name="share" /> Ещё…
           </button>
         )}
         <button
@@ -126,7 +127,15 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
             }
           }}
         >
-          {copied ? '✓ Скопировано' : '📋 Копировать'}
+          {copied ? (
+            <>
+              <Icon name="check" /> Скопировано
+            </>
+          ) : (
+            <>
+              <Icon name="clipboard" /> Копировать
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -185,7 +194,7 @@ export function MissingPersonFix({ profile }: { profile: Profile }) {
 
   return (
     <div class="missing-person">
-      <span>⚠️ Нет карточки в «Команде» — его нельзя поставить на задание.</span>
+      <span><Icon name="warning" /> Нет карточки в «Команде» — его нельзя поставить на задание.</span>
       <div class="settings-row-actions">
         {similar && (
           <button type="button" class="btn btn-sm btn-primary" disabled={busy} onClick={() => linkTo(similar.id, true)}>
@@ -193,7 +202,7 @@ export function MissingPersonFix({ profile }: { profile: Profile }) {
           </button>
         )}
         <button type="button" class={`btn btn-sm ${similar ? 'btn-secondary' : 'btn-primary'}`} disabled={busy} onClick={create}>
-          ➕ Создать карточку
+          <Icon name="plus" /> Создать карточку
         </button>
       </div>
     </div>
@@ -265,7 +274,7 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div class="settings-card team-add-card">
-      <h3 class="entity-section-title">➕ Добавить сотрудника в приложение</h3>
+      <h3 class="entity-section-title"><Icon name="plus" /> Добавить сотрудника в приложение</h3>
       <p class="meta-muted">Без почты: сотрудник входит по QR-коду или по простому логину и паролю.</p>
 
       {cred && <CredentialCard cred={cred} onClose={() => setCred(null)} />}
@@ -343,7 +352,7 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
             aria-pressed={method === 'qr'}
             onClick={() => setMethod('qr')}
           >
-            📱 QR-код
+            <Icon name="smartphone" /> QR-код
           </button>
           <button
             type="button"
@@ -351,11 +360,11 @@ export function AddMemberCard({ onCreated }: { onCreated: () => void }) {
             aria-pressed={method === 'password'}
             onClick={() => setMethod('password')}
           >
-            🔑 Логин и пароль
+            <Icon name="key" /> Логин и пароль
           </button>
         </div>
 
-        {error && <p class="form-error">❌ {error}</p>}
+        {error && <p class="form-error"><Icon name="warning" /> {error}</p>}
         <button type="submit" class="btn btn-primary" disabled={busy || !fullName || login.length < 3}>
           {busy ? 'Создаём…' : method === 'qr' ? 'Создать и показать QR-код' : 'Создать и показать пароль'}
         </button>
@@ -396,10 +405,10 @@ export function MemberAccessActions({
   return (
     <div class="member-access">
       <div class="member-access-meta">
-        {account?.method === 'email' && <span class="access-badge">✉️ почта</span>}
-        {account?.method === 'qr' && <span class="access-badge">📱 QR · {account.login}</span>}
-        {account?.method === 'password' && <span class="access-badge">🔑 логин: {account.login}</span>}
-        {account?.disabled && <span class="access-badge is-off">⛔ доступ отключён</span>}
+        {account?.method === 'email' && <span class="access-badge"><Icon name="mail" /> почта</span>}
+        {account?.method === 'qr' && <span class="access-badge"><Icon name="smartphone" /> QR · {account.login}</span>}
+        {account?.method === 'password' && <span class="access-badge"><Icon name="key" /> логин: {account.login}</span>}
+        {account?.disabled && <span class="access-badge is-off"><Icon name="blocked" /> доступ отключён</span>}
         {account?.last_sign_in_at && (
           <span class="meta-muted">
             вход:{' '}
@@ -422,7 +431,7 @@ export function MemberAccessActions({
               })
             }
           >
-            📱 QR-вход
+            <Icon name="smartphone" /> QR-вход
           </button>
           <button
             type="button"
@@ -436,7 +445,7 @@ export function MemberAccessActions({
               })
             }
           >
-            🔑 Новый пароль
+            <Icon name="key" /> Новый пароль
           </button>
           <button
             type="button"
@@ -517,13 +526,13 @@ export function ChangePasswordCard() {
     }
     setP1('');
     setP2('');
-    setMsg({ ok: true, text: '✓ Пароль изменён. Входите с новым паролем.' });
+    setMsg({ ok: true, text: 'Пароль изменён. Входите с новым паролем.' });
   };
 
   if (!open) {
     return (
       <button type="button" class="btn btn-sm btn-secondary" onClick={() => setOpen(true)}>
-        🔒 Сменить пароль
+        <Icon name="lock" /> Сменить пароль
       </button>
     );
   }

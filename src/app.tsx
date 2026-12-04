@@ -16,6 +16,7 @@ import { MoreSheet } from './components/MoreSheet';
 import { CrewView } from './components/CrewView';
 import { ParseModal } from './components/ParseModal';
 import { ShootDetailsPanel } from './components/ShootDetailsModal';
+import { Icon } from './components/Icons';
 
 const VIEW_LABELS: Record<InterfaceViewMode, string> = {
   admin: 'Админ',
@@ -201,7 +202,7 @@ function AppShell() {
               onClick={clearSyncError}
               title={`${syncError} Нажмите, чтобы скрыть.`}
             >
-              ⚠ Не сохранено
+              <Icon name="warning" /> Не сохранено
             </button>
           )}
         </div>
@@ -215,7 +216,7 @@ function AppShell() {
               aria-label="Поиск и команды (Ctrl/Cmd+K)"
               title="Поиск (⌘K)"
             >
-              🔍
+              <Icon name="search" />
             </button>
           )}
 
@@ -227,7 +228,7 @@ function AppShell() {
               aria-label={mobileTab === 'calendar' ? 'На главный экран' : 'Открыть календарь'}
               title="Календарь"
             >
-              {mobileTab === 'calendar' ? '⌂' : '📅'}
+              <Icon name={mobileTab === 'calendar' ? 'home' : 'date'} />
             </button>
           )}
 

@@ -9,6 +9,7 @@ import {
   getMonthMatrix,
 } from '../lib/time';
 import { Dialog } from './Dialog';
+import { Icon } from './Icons';
 
 interface CalendarViewProps {
   selectedDate: string | null;
@@ -129,7 +130,7 @@ export function CalendarView({
               <div class="shoot-row-main">
                 <div class="shoot-row-top">
                   <span class="shoot-row-title">{shoot.topic}</span>
-                  {imp.star && <span class="vip-star">★</span>}
+                  {imp.star && <span class="vip-star"><Icon name="star" /></span>}
                   {shoot.priority === 'high' && (
                     <span class="matrix-dot" style={{ backgroundColor: prio.color }} />
                   )}

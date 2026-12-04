@@ -26,6 +26,8 @@ import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
+import { ShootEditModal, type ShootEditFocus } from './ShootEditModal';
+import { describeShootChanges } from '../lib/shootEdit';
 
 interface ShootDetailsProps {
   shoot: Shoot | null;
@@ -54,7 +56,7 @@ export function ShootDetailsPanel({
     acceptShootOrder,
     applyFormatChecklistToShoot,
     conflictsByShoot,
-    canEditShoots,
+    canEditShoot,
     canManageTeam,
   } = useApp();
   const { lang, t } = useI18n();
@@ -62,9 +64,7 @@ export function ShootDetailsPanel({
   const [showRaw, setShowRaw] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [showPhoneActions, setShowPhoneActions] = useState(false);
-  const [showReschedule, setShowReschedule] = useState(false);
-  const [reschedDate, setReschedDate] = useState('');
-  const [reschedTime, setReschedTime] = useState('');
+  const [editState, setEditState] = useState<{ mode: 'edit' | 'reschedule'; focus?: ShootEditFocus } | null>(null);
   const [newCheckItem, setNewCheckItem] = useState('');
   const [toast, setToast] = useState('');
 
@@ -75,6 +75,23 @@ export function ShootDetailsPanel({
   const status = getStatusMeta(liveShoot.status);
   const history = data.history.filter((h) => h.shoot_id === liveShoot.id);
   const shootConflicts = conflictsByShoot.get(liveShoot.id) ?? [];
+  const canEditShoots = canEditShoot(liveShoot);
+  const openEdit = (focus?: ShootEditFocus) => setEditState({ mode: 'edit', focus });
+  const editBtn = (focus: ShootEditFocus, label: string) =>
+    canEditShoots ? (
+      <button
+        type="button"
+        class="de-edit-btn"
+        aria-label={label}
+        title={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          openEdit(focus);
+        }}
+      >
+        ✎
+      </button>
+    ) : null;
 
   const flashToast = (msg: string) => {
     setToast(msg);
@@ -128,21 +145,6 @@ export function ShootDetailsPanel({
     await updateShoot(liveShoot.id, { checklist: updated }, 'checklist_updated');
   };
 
-  const handleRescheduleSubmit = async (e: Event) => {
-    e.preventDefault();
-    await updateShoot(
-      liveShoot.id,
-      {
-        date: reschedDate || liveShoot.date,
-        time_start: reschedTime || liveShoot.time_start,
-        status: 'postponed',
-      },
-      'rescheduled'
-    );
-    setShowReschedule(false);
-    flashToast('Дата обновлена');
-  };
-
   const body = (
     <div class="details-wrap">
       {toast && <div class="inline-toast">{toast}</div>}
@@ -180,6 +182,16 @@ export function ShootDetailsPanel({
               </button>
             </div>
           ))}
+          {canEditShoots && (
+            <div class="conflict-actions">
+              <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit('time')}>
+                🕒 Изменить время
+              </button>
+              <button type="button" class="btn btn-sm btn-ghost" onClick={() => openEdit('people')}>
+                👥 Сменить людей
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -193,11 +205,15 @@ export function ShootDetailsPanel({
           >
             🎬 {resolved.format.name}
           </button>
+        ) : canEditShoots ? (
+          <button type="button" class="entity-chip entity-chip--add" onClick={() => openEdit('format')}>
+            ＋ Формат
+          </button>
         ) : (
           <span class="entity-chip entity-chip--muted">Формат не указан</span>
         )}
 
-        {resolved.client && (
+        {resolved.client ? (
           <button
             type="button"
             class="entity-chip"
@@ -205,13 +221,31 @@ export function ShootDetailsPanel({
           >
             🏢 {resolved.client.name}
           </button>
+        ) : (
+          canEditShoots && (
+            <button type="button" class="entity-chip entity-chip--add" onClick={() => openEdit('client')}>
+              ＋ Заказчик
+            </button>
+          )
+        )}
+
+        {canEditShoots && (
+          <button type="button" class="entity-chip entity-chip--edit" onClick={() => openEdit()}>
+            ✎ {t('Изменить')}
+          </button>
         )}
       </div>
 
-      {embedded && <h2 class="details-embedded-title">{liveShoot.topic}</h2>}
+      {embedded && (
+        <h2 class="details-embedded-title">
+          {liveShoot.topic}
+          {editBtn('topic', 'Изменить тему')}
+        </h2>
+      )}
 
       {/* Clickable core entities */}
       <div class="details-entities">
+        <div class="detail-row-with-edit">
         <button
           type="button"
           class="detail-entity-row"
@@ -233,11 +267,23 @@ export function ShootDetailsPanel({
               {liveShoot.time_end ? `–${liveShoot.time_end}` : ''}
             </span>
           </span>
-          <span class="de-arrow" aria-hidden="true">{t('Календарь')} ›</span>
+          {liveShoot.date && <span class="de-arrow" aria-hidden="true">{t('Календарь')} ›</span>}
         </button>
+        {editBtn('date', 'Изменить дату и время')}
+        </div>
+
+        {!liveShoot.address && canEditShoots && (
+          <button type="button" class="detail-entity-row detail-entity-row--add" onClick={() => openEdit('address')}>
+            <span class="de-icon" aria-hidden="true">📍</span>
+            <span class="de-content">
+              <span class="de-value">＋ {t('Адрес')}</span>
+            </span>
+          </button>
+        )}
 
         {liveShoot.address && (
           <div class="detail-entity-group">
+            <div class="detail-row-with-edit">
             <button
               type="button"
               class="detail-entity-row"
@@ -253,6 +299,8 @@ export function ShootDetailsPanel({
               </span>
               <span class="de-arrow" aria-hidden="true">{t('Карты')} ›</span>
             </button>
+            {editBtn('address', 'Изменить адрес')}
+            </div>
             {showMapPicker && (
               <div class="sub-action-bar">
                 {MAP_PROVIDERS.map((p) => (
@@ -415,8 +463,18 @@ export function ShootDetailsPanel({
           </div>
         )}
 
+        {!resolved.contact && canEditShoots && (
+          <button type="button" class="detail-entity-row detail-entity-row--add" onClick={() => openEdit('contact')}>
+            <span class="de-icon" aria-hidden="true">📞</span>
+            <span class="de-content">
+              <span class="de-value">＋ {t('Контакт')}</span>
+            </span>
+          </button>
+        )}
+
         {resolved.contact && (
           <div class="detail-entity-group">
+            <div class="detail-row-with-edit">
             <button
               type="button"
               class="detail-entity-row"
@@ -431,6 +489,8 @@ export function ShootDetailsPanel({
               </span>
               <span class="de-arrow" aria-hidden="true">{t('Связаться')} ›</span>
             </button>
+            {editBtn('contact', 'Изменить контакт')}
+            </div>
             {showPhoneActions && resolved.contact.phone && (
               <div class="sub-action-bar">
                 <a href={buildTelHref(resolved.contact.phone)} class="btn btn-sm btn-primary">
@@ -627,14 +687,13 @@ export function ShootDetailsPanel({
             >
               ⧉ Дублировать
             </button>
+            <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit()}>
+              ✎ Редактировать
+            </button>
             <button
               type="button"
               class="btn btn-sm btn-secondary"
-              onClick={() => {
-                setReschedDate(liveShoot.date ?? '');
-                setReschedTime(liveShoot.time_start);
-                setShowReschedule((v) => !v);
-              }}
+              onClick={() => setEditState({ mode: 'reschedule' })}
             >
               🕒 Перенести
             </button>
@@ -642,7 +701,14 @@ export function ShootDetailsPanel({
               <button
                 type="button"
                 class="btn btn-sm btn-danger-ghost"
-                onClick={() => updateShoot(liveShoot.id, { status: 'cancelled' }, 'cancelled')}
+                onClick={async () => {
+                  const reason = window.prompt('Отменить съёмку? Группа получит уведомление.\nПричина (необязательно):', '');
+                  if (reason === null) return;
+                  await updateShoot(liveShoot.id, { status: 'cancelled' }, 'cancelled', {
+                    reason: reason.trim() || undefined,
+                  });
+                  flashToast('Съёмка отменена');
+                }}
               >
                 Отменить
               </button>
@@ -651,6 +717,7 @@ export function ShootDetailsPanel({
               type="button"
               class="btn btn-sm btn-danger-ghost"
               onClick={async () => {
+                if (!window.confirm(`Удалить «${liveShoot.topic}»? Её можно будет восстановить из корзины в течение 30 дней.`)) return;
                 await deleteShoot(liveShoot.id);
                 onClose();
               }}
@@ -660,34 +727,6 @@ export function ShootDetailsPanel({
           </>
         )}
       </div>
-
-      {showReschedule && (
-        <form class="reschedule-box" onSubmit={handleRescheduleSubmit}>
-          <div class="form-grid-2">
-            <div class="field-box">
-              <label for="resched-date">Новая дата</label>
-              <input
-                id="resched-date"
-                type="date"
-                value={reschedDate}
-                onInput={(e) => setReschedDate((e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field-box">
-              <label for="resched-time">Новое время</label>
-              <input
-                id="resched-time"
-                type="time"
-                value={reschedTime}
-                onInput={(e) => setReschedTime((e.target as HTMLInputElement).value)}
-              />
-            </div>
-          </div>
-          <button type="submit" class="btn btn-sm btn-primary">
-            Сохранить перенос
-          </button>
-        </form>
-      )}
 
       {/* Raw text & History */}
       <div class="details-footer-links">
@@ -707,39 +746,70 @@ export function ShootDetailsPanel({
         <details class="history-details">
           <summary>История изменений ({history.length})</summary>
           <ul class="history-list">
-            {history.slice(0, 12).map((h) => (
-              <li key={h.id}>
-                <strong>{h.changed_by_name}</strong> · {formatHistoryAction(h.action)} ·{' '}
-                <span class="meta-muted">
-                  {new Date(h.created_at).toLocaleString('ru-RU', {
-                    timeZone: 'Asia/Dushanbe',
-                    day: '2-digit',
-                    month: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </li>
-            ))}
+            {history.slice(0, 20).map((h) => {
+              const lines = describeShootChanges(h.changes ?? {}, data);
+              const reason = typeof h.changes?._reason === 'string' ? h.changes._reason : '';
+              return (
+                <li key={h.id}>
+                  <strong>{h.changed_by_name}</strong> · {formatHistoryAction(h.action)} ·{' '}
+                  <span class="meta-muted">
+                    {new Date(h.created_at).toLocaleString('ru-RU', {
+                      timeZone: 'Asia/Dushanbe',
+                      day: '2-digit',
+                      month: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                  {(lines.length > 0 || reason) && (
+                    <ul class="history-changes">
+                      {lines.map((l) => (
+                        <li key={l}>{l}</li>
+                      ))}
+                      {reason && <li>Причина: {reason}</li>}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </details>
       )}
     </div>
   );
 
+  const editModal = editState && (
+    <ShootEditModal
+      open
+      shoot={liveShoot}
+      mode={editState.mode}
+      focus={editState.focus}
+      onClose={() => setEditState(null)}
+      onSaved={flashToast}
+    />
+  );
+
   if (embedded) {
-    return <div class="details-embedded-card">{body}</div>;
+    return (
+      <div class="details-embedded-card">
+        {body}
+        {editModal}
+      </div>
+    );
   }
 
   return (
-    <Dialog
-      open={Boolean(shoot)}
-      onClose={onClose}
-      title={liveShoot.topic}
-      subtitle={[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
-    >
-      {body}
-    </Dialog>
+    <>
+      <Dialog
+        open={Boolean(shoot)}
+        onClose={onClose}
+        title={liveShoot.topic}
+        subtitle={[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
+      >
+        {body}
+      </Dialog>
+      {editModal}
+    </>
   );
 }
 
@@ -753,6 +823,13 @@ function formatHistoryAction(action: string): string {
     checklist_updated: 'обновил(а) чек-лист',
     notes_updated: 'обновил(а) примечания',
     rescheduled: 'перенёс(ла) съёмку',
+    edited: 'отредактировал(а) съёмку',
+    updated: 'обновил(а) съёмку',
+    accepted: 'принял(а) заявку',
+    acknowledged: 'подтвердил(а) получение задания',
+    attachments_added: 'добавил(а) файлы',
+    attachments_removed: 'удалил(а) файл',
+    restored: 'восстановил(а) съёмку',
     cancelled: 'отменил(а) съёмку',
     duplicated: 'дублировал(а) съёмку',
     deleted: 'удалил(а) съёмку',

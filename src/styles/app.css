@@ -3618,3 +3618,62 @@ textarea {
     grid-template-columns: 1.4fr 1fr 1fr;
   }
 }
+
+
+/* ===== Карточка задания: спокойный центральный блок (дек 2026) ===== */
+.a-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.crew-card .bento-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crew-card .bento-label .a-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.crew-card .bento--topic {
+  gap: 0;
+  font-size: 1rem;
+}
+
+.crew-card .bento-format {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.crew-card .bento-topic-text {
+  font-size: 1rem;
+  line-height: 1.18;
+}
+
+.crew-card .crew-client {
+  font-size: 1rem;
+  line-height: 1.18;
+}
+
+.crew-card .crew-address {
+  font-size: 1rem;
+  line-height: 1.15;
+  margin-top: 10px;
+}
+
+.crew-card .crew-address-icon {
+  color: var(--accent);
+  margin-top: -1px;
+}
+
+.crew-card .crew-address .crew-landmark {
+  margin-top: 0;
+}
+
+.de-icon .a-icon {
+  color: var(--muted);
+}

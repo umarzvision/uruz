@@ -7,6 +7,7 @@ import { useApp } from '../lib/store';
 import { countdownLabel, formatDayDate, useI18n } from '../lib/i18n';
 import { AttachmentList } from './Attachments';
 import { PersonAvatar } from './PersonAvatar';
+import { CameraIcon, ClipIcon, MicIcon, PinIcon } from './Icons';
 
 interface TaskCardProps {
   shoot: Shoot;
@@ -43,7 +44,8 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
     return (
       <div key={role} class="bento bento--person">
         <span class="bento-label">
-          {role === 'operator' ? '🎥' : '✍️'} {t(role === 'operator' ? 'Оператор' : 'Автор')}
+          {role === 'operator' ? <CameraIcon /> : <MicIcon />}
+          {t(role === 'operator' ? 'Оператор' : 'Автор')}
         </span>
         {list.length === 0 ? (
           <span class="crew-name-missing">{t('не назначен')}</span>
@@ -96,11 +98,11 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
               <div class="bento bento--topic">
                 {r.format && <span class="bento-format">{tr(r.format.name)}</span>}
                 <span class="bento-topic-text">{tr(shoot.topic)}</span>
-                {r.client && <span class="crew-client">🏢 {r.client.name}</span>}
+                {r.client && <span class="crew-client">{r.client.name}</span>}
                 {shoot.address && (
                   <span class="crew-address">
-                    <span class="crew-address-icon" aria-hidden="true">
-                      📍
+                    <span class="crew-address-icon">
+                      <PinIcon size={20} />
                     </span>
                     <span>
                       <strong>{shoot.address}</strong>
@@ -129,7 +131,6 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
                       </span>
                       <span class="bento-action-body">
                         <span class="bento-action-title">{r.contact?.name || t('Позвонить')}</span>
-                        <span class="bento-action-sub">{r.contact?.role ? tr(r.contact.role) : r.contact?.phone}</span>
                       </span>
                     </a>
                   )}
@@ -151,7 +152,10 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
 
               {shoot.attachments.length > 0 && (
                 <div class="bento bento--files" onClick={(e) => e.stopPropagation()}>
-                  <span class="bento-label">📎 {t('Материалы от заказчика')}</span>
+                  <span class="bento-label">
+                    <ClipIcon />
+                    {t('Материалы от заказчика')}
+                  </span>
                   <AttachmentList attachments={shoot.attachments} compact />
                 </div>
               )}

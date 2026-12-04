@@ -28,6 +28,7 @@ import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 import { ShootEditModal, type ShootEditFocus } from './ShootEditModal';
 import { describeShootChanges } from '../lib/shootEdit';
+import { CameraIcon, MicIcon, PinIcon } from './Icons';
 
 interface ShootDetailsProps {
   shoot: Shoot | null;
@@ -274,7 +275,7 @@ export function ShootDetailsPanel({
 
         {!liveShoot.address && canEditShoots && (
           <button type="button" class="detail-entity-row detail-entity-row--add" onClick={() => openEdit('address')}>
-            <span class="de-icon" aria-hidden="true">📍</span>
+            <span class="de-icon"><PinIcon size={20} /></span>
             <span class="de-content">
               <span class="de-value">＋ {t('Адрес')}</span>
             </span>
@@ -289,7 +290,7 @@ export function ShootDetailsPanel({
               class="detail-entity-row"
               onClick={() => setShowMapPicker((v) => !v)}
             >
-              <span class="de-icon" aria-hidden="true">📍</span>
+              <span class="de-icon"><PinIcon size={20} /></span>
               <span class="de-content">
                 <span class="de-label">{t('Адрес')}</span>
                 <span class="de-value">
@@ -367,7 +368,7 @@ export function ShootDetailsPanel({
         </div>
 
         <div class="detail-entity-row detail-entity-row--static">
-          <span class="de-icon" aria-hidden="true">✍️</span>
+          <span class="de-icon"><MicIcon size={20} /></span>
           <span class="de-content">
             <span class="de-label">{t('Авторы')}</span>
             <span class="de-chips">
@@ -409,7 +410,7 @@ export function ShootDetailsPanel({
         </div>
 
         <div class="detail-entity-row detail-entity-row--static">
-          <span class="de-icon" aria-hidden="true">🎥</span>
+          <span class="de-icon"><CameraIcon size={20} /></span>
           <span class="de-content">
             <span class="de-label">{t('Операторы')}</span>
             <span class="de-chips">
@@ -453,7 +454,7 @@ export function ShootDetailsPanel({
 
         {liveShoot.crew.length > 0 && (
           <div class="detail-entity-row detail-entity-row--static">
-            <span class="de-icon" aria-hidden="true">🎥</span>
+            <span class="de-icon"><CameraIcon size={20} /></span>
             <span class="de-content">
               <span class="de-label">Съёмочная группа</span>
               <span class="de-value">

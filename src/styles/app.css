@@ -3677,3 +3677,13 @@ textarea {
 .de-icon .a-icon {
   color: var(--muted);
 }
+
+/* Плотная разрядка в карточке задания — без «разбегающихся» букв */
+.crew-card {
+  letter-spacing: -0.02em;
+}
+
+.crew-card .bento-label,
+.crew-card .bento-format {
+  letter-spacing: -0.01em;
+}

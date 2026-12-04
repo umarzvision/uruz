@@ -33,6 +33,12 @@ import {
   showImmediateNotification,
 } from './notifications';
 import { normalizeTjPhone } from './phone';
+import {
+  buildHistoryChanges,
+  describeShootChanges,
+  previousValues,
+  type ShootEditPlan,
+} from './shootEdit';
 import { deletePersonPhoto } from './photos';
 import {
   clearCachedData,
@@ -64,6 +70,13 @@ export interface SaveDraftOptions {
   attachments?: AttachmentLink[];
 }
 
+export interface UpdateShootOptions {
+  /** Сообщить назначенным авторам/операторам об изменении даты, времени, адреса или отмене (по умолчанию — да). */
+  notify?: boolean;
+  /** Причина (перенос/отмена) — попадает в историю и в уведомление. */
+  reason?: string;
+}
+
 interface AppContextValue {
   data: CachedWorkspaceData;
   session: Session | null;
@@ -91,7 +104,16 @@ interface AppContextValue {
   signOut: () => Promise<void>;
   refreshFromRemote: () => Promise<void>;
   createShootFromDraft: (draft: ParsedShootDraft, opts?: SaveDraftOptions) => Promise<Shoot>;
-  updateShoot: (shootId: string, patch: Partial<Shoot>, historyAction?: string) => Promise<void>;
+  updateShoot: (
+    shootId: string,
+    patch: Partial<Shoot>,
+    historyAction?: string,
+    opts?: UpdateShootOptions
+  ) => Promise<void>;
+  /** Сохранить правку из формы редактирования (новые формат/заказчик/контакт + изменения съёмки). */
+  applyShootEdit: (shootId: string, plan: ShootEditPlan, opts?: UpdateShootOptions & { historyAction?: string }) => Promise<void>;
+  /** Можно ли текущему пользователю менять поля этой съёмки (дата, время, формат…). */
+  canEditShoot: (shoot: Shoot) => boolean;
   /** Оператор/автор подтверждает, что получил и прочитал задание (один раз, отменить нельзя). */
   acknowledgeShoot: (shootId: string) => Promise<void>;
   duplicateShoot: (shoot: Shoot) => Promise<Shoot>;
@@ -798,8 +820,68 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     [supabase, session]
   );
 
+  const latestDataRef = useRef(data);
+  latestDataRef.current = data;
+
+  const notifyShootChanged = useCallback(
+    async (before: Shoot, after: Shoot, reason?: string) => {
+      const data = latestDataRef.current;
+      if (!supabase || !session || !navigator.onLine) return;
+      if (before.status === 'draft' || after.status === 'draft') return;
+      const cancelled = after.status === 'cancelled' && before.status !== 'cancelled';
+      const deleted = Boolean(after.deleted_at) && !before.deleted_at;
+      const lines = cancelled || deleted ? [] : describeShootChanges(
+        { ...after, _from: previousValues(before, after) } as unknown as Record<string, unknown>,
+        data
+      ).filter((l) => /^(Дата|Начало|Окончание|Адрес|Ориентир)/.test(l));
+      if (!cancelled && !deleted && lines.length === 0) return;
+      // Получают только те, кто был назначен и остался (новых известит «Вас назначили»)
+      const keep = (prev: string[] = [], next: string[] = []) => prev.filter((id) => next.includes(id));
+      const personIds = new Set([
+        ...keep(before.host_ids, after.host_ids),
+        ...keep(before.operator_ids, after.operator_ids),
+      ]);
+      if (cancelled || deleted) {
+        for (const id of [...before.host_ids, ...(before.operator_ids ?? [])]) personIds.add(id);
+      }
+      const title = deleted
+        ? 'Съёмка удалена'
+        : cancelled
+          ? 'Съёмка отменена'
+          : after.status === 'postponed' && !after.date
+            ? 'Съёмка перенесена, дата уточняется'
+            : 'Изменение в съёмке';
+      const body = [`«${after.topic}»`, ...lines, reason ? `Причина: ${reason}` : '']
+        .filter(Boolean)
+        .join(' · ');
+      const rows: AppNotification[] = [];
+      for (const pid of personIds) {
+        for (const prof of data.profiles.filter((p) => p.person_id === pid && p.id !== currentProfile?.id)) {
+          rows.push({
+            id: makeUuid(),
+            user_id: prof.id,
+            target_role: null,
+            shoot_id: after.id,
+            title,
+            body,
+            read_at: null,
+            created_at: new Date().toISOString(),
+          });
+        }
+      }
+      if (rows.length > 0) {
+        try {
+          await supabase.from('notifications').insert(rows);
+        } catch {
+          // уведомление — не критично, само изменение уже сохранено
+        }
+      }
+    },
+    [supabase, session, currentProfile]
+  );
+
   const updateShoot = useCallback(
-    async (shootId: string, patch: Partial<Shoot>, historyAction = 'updated') => {
+    async (shootId: string, patch: Partial<Shoot>, historyAction = 'updated', opts: UpdateShootOptions = {}) => {
       const nowIso = new Date().toISOString();
       let updatedShoot: Shoot | null = null;
       let previousShoot: Shoot | null = null;
@@ -830,7 +912,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           changed_by: currentProfile?.id ?? null,
           changed_by_name: currentProfile?.full_name ?? 'Команда',
           action: historyAction,
-          changes: patch as Record<string, unknown>,
+          changes: buildHistoryChanges(target, patch, opts.reason),
           created_at: nowIso,
         };
         syncBatch.push({
@@ -861,8 +943,41 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
           : previousShoot;
         await notifyNewlyAssigned(before, updatedShoot);
       }
+      if (updatedShoot && previousShoot && opts.notify !== false) {
+        await notifyShootChanged(previousShoot, updatedShoot, opts.reason);
+      }
     },
-    [currentProfile, enqueueAndSync, pushAcceptanceNotification, notifyNewlyAssigned]
+    [currentProfile, enqueueAndSync, pushAcceptanceNotification, notifyNewlyAssigned, notifyShootChanged]
+  );
+
+  const applyShootEdit = useCallback(
+    async (shootId: string, plan: ShootEditPlan, opts: UpdateShootOptions & { historyAction?: string } = {}) => {
+      const nowIso = new Date().toISOString();
+      const batch: SyncQueueItem[] = [];
+      if (plan.newFormat) batch.push({ id: makeUuid(), op: 'upsert_format', payload: plan.newFormat, createdAt: nowIso });
+      if (plan.newClient) batch.push({ id: makeUuid(), op: 'upsert_client', payload: plan.newClient, createdAt: nowIso });
+      if (plan.contactUpsert) {
+        batch.push({ id: makeUuid(), op: 'upsert_contact', payload: plan.contactUpsert, createdAt: nowIso });
+      }
+      if (batch.length > 0) {
+        setData((prev) => {
+          const upsert = <T extends { id: string }>(list: T[], item: T | null): T[] =>
+            !item ? list : list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
+          return {
+            ...prev,
+            formats: upsert(prev.formats, plan.newFormat),
+            clients: upsert(prev.clients, plan.newClient),
+            contacts: upsert(prev.contacts, plan.contactUpsert),
+          };
+        });
+        // Справочники уходят в очередь раньше съёмки — у неё уже будут валидные ссылки
+        await enqueueAndSync(batch);
+      }
+      if (plan.changedFields.length > 0) {
+        await updateShoot(shootId, plan.patch, opts.historyAction ?? 'edited', opts);
+      }
+    },
+    [enqueueAndSync, updateShoot]
   );
 
   const acceptShootOrder = useCallback(
@@ -1364,6 +1479,13 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     currentProfile?.role === 'manager' ||
     currentProfile?.role === 'ad_manager';
   const canManageTeam = isDemoMode || currentProfile?.role === 'admin';
+  // Рекламный менеджер правит только свои заявки (так же решает и база — RLS shoots_update_team)
+  const canEditShoot = useCallback(
+    (shoot: Shoot) =>
+      canEditShoots &&
+      (isDemoMode || currentProfile?.role !== 'ad_manager' || shoot.created_by === currentProfile?.id),
+    [canEditShoots, isDemoMode, currentProfile]
+  );
 
   const baseRoleMode: InterfaceViewMode = (() => {
     if (isDemoMode) return 'admin';
@@ -1440,6 +1562,8 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     refreshFromRemote,
     createShootFromDraft,
     updateShoot,
+    applyShootEdit,
+    canEditShoot,
     duplicateShoot,
     deleteShoot,
     upsertFormat,

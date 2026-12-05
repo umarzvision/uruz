@@ -139,7 +139,7 @@ export function MoreSheet({
 
   const handleExportAllIcs = () => {
     const ics = buildFullCalendarIcs(data.shoots, data);
-    downloadTextFile('anjom-schedule.ics', ics);
+    downloadTextFile('uruz-schedule.ics', ics);
   };
 
   const icsSubscribeUrl =

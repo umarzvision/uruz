@@ -124,7 +124,7 @@ export function ShootDetailsPanel({
 
   const handleExportIcs = () => {
     const ics = buildShootIcs(resolved);
-    downloadTextFile(`shoot-${liveShoot.date || 'anjom'}.ics`, ics);
+    downloadTextFile(`shoot-${liveShoot.date || 'uruz'}.ics`, ics);
     flashToast('Файл .ics скачан');
   };
 

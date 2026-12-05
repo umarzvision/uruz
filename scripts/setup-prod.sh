@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Автоматический деплой Anjom в продакшен:
-# 1. Авторизация в GitHub (gh) и пуш в ustokhona/anjom
+# Автоматический деплой uRuz в продакшен:
+# 1. Авторизация в GitHub (gh) и пуш в umarzvision/uruz
 # 2. Включение GitHub Pages (GitHub Actions)
 # 3. Применение миграций Supabase и деплой Edge Functions (parse-summary, ics-feed)
 # 4. Установка секретов и запуск деплоя на GitHub Pages
 
-REPO="ustokhona/anjom"
+REPO="umarzvision/uruz"
 
 echo "=== 1. Проверка GitHub CLI ==="
 if ! command -v gh >/dev/null 2>&1; then
@@ -16,7 +16,7 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 
 if ! gh auth status >/dev/null 2>&1; then
-  echo "Нужно войти в GitHub (аккаунт ustokhona):"
+  echo "Нужно войти в GitHub (аккаунт umarzvision):"
   gh auth login --web -p https
 fi
 
@@ -79,5 +79,5 @@ gh workflow run deploy.yml --repo "$REPO"
 echo ""
 echo "✅ Готово! Сборка запущена в GitHub Actions:"
 echo "   https://github.com/$REPO/actions"
-echo "   После завершения сайт откроется по адресу: https://ustokhona.github.io/anjom/"
+echo "   После завершения сайт откроется по адресу: https://umarzvision.github.io/uruz/"
 echo "   Ссылка на .ics-календарь: $SB_URL/functions/v1/ics-feed?token=$ICS_TOKEN"

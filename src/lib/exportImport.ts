@@ -116,7 +116,7 @@ export function parseWorkspaceBackupJson(rawText: string): WorkspaceBackupPayloa
     !Array.isArray(parsed.formats) ||
     !Array.isArray(parsed.clients)
   ) {
-    throw new Error('Неверный формат резервной копии Anjom JSON');
+    throw new Error('Неверный формат резервной копии uRuz (Anjom) JSON');
   }
   return {
     version: 1,

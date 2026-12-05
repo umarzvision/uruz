@@ -56,7 +56,7 @@ export function AuthScreen() {
         <div class="auth-brand">
           <BrandMark size={44} />
           <div>
-            <h1 class="auth-title">Anjom</h1>
+            <h1 class="auth-title">uRuz</h1>
             <p class="auth-sub">{t('Командный планировщик съёмок')}</p>
           </div>
         </div>
@@ -103,7 +103,7 @@ export function AuthScreen() {
               required
               value={email}
               onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-              placeholder={mode === 'password' ? 'mahmadnazar' : 'name@ustokhona.tj'}
+              placeholder={mode === 'password' ? 'mahmadnazar' : 'name@umarz.tj'}
             />
           </div>
 

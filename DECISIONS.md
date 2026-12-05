@@ -3,13 +3,13 @@
 Все решения, не зафиксированные жёстко в ТЗ, приняты по разумным дефолтам для быстрого, надёжного и переносимого запуска проекта.
 
 ## 1. Название и брендинг
-- **Единое название везде:** `Anjom` (в интерфейсе, PWA-манифесте, Web Share Target, боте, базе и репозитории `ustokhona/anjom`).
+- **Единое название везде:** `uRuz` (с декабря 2026; раньше — Anjom) — в интерфейсе, PWA-манифесте, Web Share Target, боте и в репозитории `umarzvision/uruz`. Внутренние имена оставлены прежними, чтобы ничего не сломалось у тех, кто уже пользуется: ключи `localStorage` `anjom_*`, домен логинов `team.anjom.app`, UID событий календаря `…@anjom.ustokhona.tj`, поле `app: "Anjom"` в бэкапе, проект Supabase `anjom`.
 - **Базовый URL:** для GitHub Pages `/anjom/` (в GitHub Actions подставляется автоматически из имени репозитория, локально переопределяется через `VITE_BASE_PATH`).
 
 ## 2. Фронтенд-стек
 - **Стек:** Vite + Preact + TypeScript + `vite-plugin-pwa` + `vitest`.
 - **Почему Preact:** размер рантайма ~4 КБ (вместо ~45+ КБ у React), полная совместимость с современным TypeScript и быстрый первый рендер (< 1.5 с на среднем телефоне).
-- **UI и стили:** чистый CSS без тяжёлых UI-библиотек (без Tailwind/MUI/AntD). Используются CSS-переменные, системный стек шрифтов (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", Inter, system-ui, sans-serif`), фирменные цвета семейства Ustokhona — оранжевый `#F25C19` и жёлтый `#FED800` (как у Viro, Qalam, Oddi, Hisob), поддержка светлой и тёмной темы (`color-scheme: light dark`, `auto | light | dark`).
+- **UI и стили:** чистый CSS без тяжёлых UI-библиотек (без Tailwind/MUI/AntD). Используются CSS-переменные, системный стек шрифтов (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", Inter, system-ui, sans-serif`), фирменные цвета платформы uMarz — оранжевый `#F25C19` и жёлтый `#FED800` (как у Viro, Qalam, Oddi, Hisob), поддержка светлой и тёмной темы (`color-scheme: light dark`, `auto | light | dark`).
 
 ## 3. Бэкенд, БД и переносимость на офисный сервер
 - **Провайдер по умолчанию:** Supabase (бесплатный тариф: Postgres, Auth, Realtime, RLS).

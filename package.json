@@ -2,7 +2,7 @@
   "name": "anjom",
   "version": "0.1.0",
   "private": true,
-  "description": "Anjom — командный планировщик видеосъёмок (PWA)",
+  "description": "uRuz — план работы и съёмок команды (PWA), платформа uMarz",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -12,14 +12,14 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'favicon-32.png', 'icon.svg', 'icon-maskable.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
       manifest: {
-        name: 'Anjom — планировщик съёмок',
-        short_name: 'Anjom',
-        description: 'Командный планировщик видеосъёмок с умным разбором саммари',
+        name: 'uRuz — план работы',
+        short_name: 'uRuz',
+        description: 'План работы и съёмок команды с умным разбором заявок',
         lang: 'ru',
         start_url: base,
         scope: base,
         display: 'standalone',
-        theme_color: '#F25C19',
+        theme_color: '#F24E0C',
         background_color: '#FFFFFF',
         icons: [
           {
@@ -58,7 +58,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: `${base}index.html`,
         // Ответы Supabase НЕ кэшируем в Service Worker: в них контакты и телефоны,
-        // они пережили бы выход из аккаунта. Офлайн-данные хранит сам Anjom (и очищает при выходе).
+        // они пережили бы выход из аккаунта. Офлайн-данные хранит сам uRuz (и очищает при выходе).
         navigateFallbackDenylist: [/^\/functions\//],
       },
     }),

@@ -1,4 +1,4 @@
-name: Deploy Anjom PWA to GitHub Pages
+name: Deploy uRuz PWA to GitHub Pages
 
 on:
   push:

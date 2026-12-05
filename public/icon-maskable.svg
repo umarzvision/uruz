@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#F25C19"/>
-  <g transform="translate(56.3 56.3) scale(0.78)">
-    <path fill="#FFFFFF" d="M128.54 357H181.69L194.84 314.02H262.08L275.77 357H329.46L260.05 155H195.92ZM206.09 277.42 208.8 268.74C215.44 245.83 221.41 220.34 227.51 193.1C234.02 220.21 240.66 245.7 247.71 268.74L250.42 277.42Z"/>
-    <circle cx="377.5" cy="327.0" r="30" fill="#FED800"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><title>uRuz — план работы</title><g id="background"><rect width="1024" height="1024" fill="#F24E0C"/></g><g transform="translate(133.1 133.1) scale(0.74)"><g id="letter"><path d="M232.36 770H370.25V602.08H418.03L507.46 770H657.63L553.87 580.23C608.14 554.29 640.57 504.8 640.57 434.15C640.57 326.3 564.79 261.45 451.48 261.45H232.36ZM370.25 494.91V372.03H418.71C467.52 372.03 496.53 390.81 496.53 434.15C496.53 477.84 467.52 494.91 418.71 494.91Z" fill="#FFFFFF"/><path d="M677.75 770H791.64V734.44H737.95V733.74L789.55 668.66V640.08H679.61V675.64H734.46V676.33L677.75 744.2Z" fill="#FFFFFF"/></g><g id="u-badge"><circle cx="244" cy="800" r="134" fill="#F24E0C"/><circle cx="244" cy="800" r="112" fill="#FFB800"/><path id="u" d="M204 700 V808 A40 40 0 0 0 284 808 V755 M284 755 V852" fill="none" stroke="#561600" stroke-width="34"/></g></g></svg>

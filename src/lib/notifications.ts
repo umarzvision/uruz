@@ -130,7 +130,7 @@ export async function showImmediateNotification(title: string, body: string): Pr
 
 export async function sendTestNotification(): Promise<void> {
   await showImmediateNotification(
-    'Anjom — напоминание работает',
+    'uRuz — напоминание работает',
     'Вы будете получать уведомления о предстоящих съёмках и заявках.'
   );
 }

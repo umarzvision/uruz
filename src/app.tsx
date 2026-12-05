@@ -104,7 +104,7 @@ function AppShell() {
     return (
       <main class="loading-screen">
         <BrandMark size={56} />
-        <p class="meta-muted">Загрузка Anjom…</p>
+        <p class="meta-muted">Загрузка uRuz…</p>
       </main>
     );
   }
@@ -176,7 +176,7 @@ function AppShell() {
           >
             <BrandMark size={32} />
             <span class="brand-name">
-              Anjom<span class="brand-dot">.</span>
+              <span class="brand-u">u</span>Ruz
             </span>
           </button>
 

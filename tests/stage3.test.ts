@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   computeBreakdownByClient,
   computeBreakdownByFormat,
@@ -13,6 +13,11 @@ import {
 } from '../src/lib/exportImport';
 import { createSeedData } from '../src/lib/storage';
 import { addDaysToDateStr, getDushanbeParts } from '../src/lib/time';
+
+// Неделя считается Пн–Вс: в воскресенье «завтра» — уже следующая неделя, и тесты нагрузки падали бы
+// по выходным. Поэтому «сегодня» в этих тестах — всегда среда.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-09T10:00:00+05:00'));
 
 const SEED = createSeedData();
 const TODAY = getDushanbeParts().dateStr;

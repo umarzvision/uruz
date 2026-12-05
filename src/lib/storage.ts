@@ -260,7 +260,7 @@ export function createSeedData(): CachedWorkspaceData {
     profiles: [
       {
         id: '00000000-0000-4000-8000-000000000001',
-        email: 'demo@ustokhona.tj',
+        email: 'demo@umarz.tj',
         full_name: 'Демо-администратор',
         role: 'admin',
         person_id: people[0].id,

@@ -1,8 +1,8 @@
 /**
- * Anjom Telegram Bot (для запуска на офисном сервере).
+ * uRuz Telegram Bot (для запуска на офисном сервере).
  * Пересылаете боту текстовое саммари — он разбирает его локальным парсером
  * (и при необходимости Claude API / Ollama) и присылает карточку с кнопками:
- * «Сохранить», «В черновик», «Править в Anjom», «Отмена».
+ * «Сохранить», «В черновик», «Править в uRuz», «Отмена».
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -15,7 +15,7 @@ import type { ParsedShootDraft } from '../src/types/domain';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
 const SUPABASE_URL = process.env.SUPABASE_URL?.trim() || '';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
-const APP_URL = (process.env.APP_URL?.trim() || 'https://ustokhona.github.io/anjom/').replace(/\/$/, '');
+const APP_URL = (process.env.APP_URL?.trim() || 'https://umarzvision.github.io/uruz/').replace(/\/$/, '');
 const ALLOWED_IDS = new Set(
   (process.env.ALLOWED_TELEGRAM_IDS || '')
     .split(',')
@@ -304,7 +304,7 @@ async function saveDraftToSupabase(d: ParsedShootDraft, asDraft: boolean) {
 
 async function poll() {
   let offset = 0;
-  console.log('Anjom Telegram Bot запущен (long polling)…');
+  console.log('uRuz Telegram Bot запущен (long polling)…');
   while (true) {
     try {
       const data = await tg('getUpdates', { offset, timeout: 25 });
@@ -330,7 +330,7 @@ async function poll() {
           if (msg.text === '/start') {
             await tg('sendMessage', {
               chat_id: msg.chat.id,
-              text: 'Привет! Перешлите мне саммари съёмки — я разберу его и покажу карточку для сохранения в Anjom.',
+              text: 'Привет! Перешлите мне саммари съёмки — я разберу его и покажу карточку для сохранения в uRuz.',
             });
             continue;
           }
@@ -354,7 +354,7 @@ async function poll() {
                   { text: '📝 В черновик', callback_data: `draft:${draftId}` },
                 ],
                 [
-                  { text: '✏️ Править в Anjom', url: editUrl },
+                  { text: '✏️ Править в uRuz', url: editUrl },
                   { text: '🗑 Отмена', callback_data: `cancel:${draftId}` },
                 ],
               ],
@@ -396,11 +396,11 @@ async function poll() {
               chat_id: cb.message.chat.id,
               message_id: cb.message.message_id,
               text: `${formatPreviewCard(draft)}\n\n✅ <b>${
-                action === 'draft' ? 'Сохранено как черновик' : 'Добавлено в Anjom'
+                action === 'draft' ? 'Сохранено как черновик' : 'Добавлено в uRuz'
               }</b>`,
               parse_mode: 'HTML',
               reply_markup: {
-                inline_keyboard: [[{ text: 'Открыть Anjom', url: APP_URL }]],
+                inline_keyboard: [[{ text: 'Открыть uRuz', url: APP_URL }]],
               },
             });
             console.log('Saved shoot from Telegram:', shoot.id);

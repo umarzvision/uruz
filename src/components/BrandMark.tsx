@@ -3,7 +3,7 @@ interface BrandMarkProps {
   class?: string;
 }
 
-/** Логотип Anjom в стиле семейства Ustokhona (Viro, Qalam, Oddi, Hisob): оранжевый сквиркл, белая «A» и жёлтая точка. */
+/** Иконка uRuz в единой системе uMarz: оранжевый скруглённый квадрат, белая «R» с маленькой «z», жёлтая монетка с «u». */
 export function BrandMark({ size = 38, class: className = '' }: BrandMarkProps) {
   return (
     <img

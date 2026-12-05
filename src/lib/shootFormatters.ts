@@ -111,6 +111,7 @@ function buildIcsEventLines(resolved: ShootResolved): string[] {
 
   return [
     'BEGIN:VEVENT',
+    // UID не меняем: по нему календари узнают уже добавленные съёмки (иначе появятся дубли)
     `UID:${shoot.id}@anjom.ustokhona.tj`,
     `DTSTAMP:${toIcsUtc(Date.now())}`,
     `DTSTART:${toIcsUtc(startMs)}`,
@@ -136,7 +137,7 @@ export function buildShootIcs(resolved: ShootResolved): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Ustokhona//Anjom//RU',
+    'PRODID:-//uMarz//uRuz//RU',
     'CALSCALE:GREGORIAN',
     'X-WR-TIMEZONE:Asia/Dushanbe',
     ...buildIcsEventLines(resolved),
@@ -161,9 +162,9 @@ export function buildFullCalendarIcs(
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Ustokhona//Anjom//RU',
+    'PRODID:-//uMarz//uRuz//RU',
     'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:Anjom — съёмки команды',
+    'X-WR-CALNAME:uRuz — съёмки команды',
     'X-WR-TIMEZONE:Asia/Dushanbe',
     ...eventLines,
     'END:VCALENDAR',

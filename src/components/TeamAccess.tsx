@@ -61,14 +61,14 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
 
   const shareText =
     cred.kind === 'link'
-      ? `Anjom — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз):\n${cred.link}`
-      : `Anjom — вход для ${cred.name}\nСайт: ${appUrl()}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
+      ? `uRuz — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз):\n${cred.link}`
+      : `uRuz — вход для ${cred.name}\nСайт: ${appUrl()}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
   // Telegram сам добавляет ссылку первой строкой, поэтому текст — без неё
   const tgUrl = cred.kind === 'link' ? cred.link : appUrl();
   const tgText =
     cred.kind === 'link'
-      ? `Anjom — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз).`
-      : `Anjom — вход для ${cred.name}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
+      ? `uRuz — вход для ${cred.name}. Откройте ссылку на своём телефоне (действует 1 час, один раз).`
+      : `uRuz — вход для ${cred.name}\nЛогин: ${cred.login}\nПароль: ${cred.password}`;
 
   return (
     <div class="cred-card" role="dialog" aria-label={`Вход для ${cred.name}`}>
@@ -113,7 +113,7 @@ export function CredentialCard({ cred, onClose }: { cred: Credential; onClose: (
           <Icon name="chat" /> WhatsApp
         </a>
         {hasMobileShare() && (
-          <button type="button" class="btn btn-sm btn-secondary" onClick={() => nativeShare('Вход в Anjom', shareText)}>
+          <button type="button" class="btn btn-sm btn-secondary" onClick={() => nativeShare('Вход в uRuz', shareText)}>
             <Icon name="share" /> Ещё…
           </button>
         )}

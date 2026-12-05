@@ -510,7 +510,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
     if (isDemoMode) {
       return data.profiles[0] ?? {
         id: '00000000-0000-4000-8000-000000000001',
-        email: 'demo@ustokhona.tj',
+        email: 'demo@umarz.tj',
         full_name: 'Демо-администратор',
         role: 'admin',
       };

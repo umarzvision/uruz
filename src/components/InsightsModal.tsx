@@ -75,13 +75,13 @@ export function InsightsModal({
 
   const handleExportCsv = () => {
     const csv = buildShootsCsv(data.shoots, data);
-    downloadTextFile(`anjom-shoots-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
+    downloadTextFile(`uruz-shoots-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
     flash('Таблица CSV скачана');
   };
 
   const handleExportJson = () => {
     const json = buildWorkspaceBackupJson(data);
-    downloadTextFile(`anjom-backup-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json;charset=utf-8');
+    downloadTextFile(`uruz-backup-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json;charset=utf-8');
     flash('Резервная копия JSON скачана');
   };
 

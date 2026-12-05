@@ -86,9 +86,9 @@ Deno.serve(async (req) => {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Ustokhona//Anjom//RU',
+    'PRODID:-//uMarz//uRuz//RU',
     'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:Anjom — съёмки команды',
+    'X-WR-CALNAME:uRuz — съёмки команды',
     'X-WR-TIMEZONE:Asia/Dushanbe',
   ];
 
@@ -121,6 +121,7 @@ Deno.serve(async (req) => {
 
     lines.push(
       'BEGIN:VEVENT',
+      // UID не меняем: по нему календари узнают уже добавленные съёмки
       `UID:${s.id}@anjom.ustokhona.tj`,
       `DTSTAMP:${toIcsUtc(Date.now())}`,
       `DTSTART:${toIcsUtc(startMs)}`,
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
   return new Response(lines.map(foldIcsLine).join('\r\n') + '\r\n', {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
-      'Content-Disposition': 'inline; filename="anjom-schedule.ics"',
+      'Content-Disposition': 'inline; filename="uruz-schedule.ics"',
       'Cache-Control': 'private, max-age=300',
     },
   });

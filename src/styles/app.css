@@ -17,6 +17,7 @@
   --muted-dark: #a1a1aa;
 
   --accent: #f25c19;
+  --brand-u: #f24e0c;
   --accent-hover: #c9440b;
   --accent-yellow: #eab308;
   --accent-soft-light: rgba(242, 92, 25, 0.11);
@@ -46,6 +47,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --brand-u: #ffb800;
     --bg: var(--bg-dark);
     --surface: var(--surface-dark);
     --surface-2: var(--surface-2-dark);
@@ -59,6 +61,7 @@
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
+  --brand-u: #ffb800;
   --bg: var(--bg-dark);
   --surface: var(--surface-dark);
   --surface-2: var(--surface-2-dark);
@@ -71,6 +74,7 @@
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
+  --brand-u: #f24e0c;
   --bg: var(--bg-light);
   --surface: var(--surface-light);
   --surface-2: var(--surface-2-light);
@@ -166,7 +170,7 @@ a {
   cursor: pointer;
 }
 
-/* Логотип семейства Ustokhona */
+/* Иконка в единой системе uMarz */
 .brand-mark {
   display: block;
   flex-shrink: 0;
@@ -176,6 +180,11 @@ a {
 
 .brand-dot {
   color: #fed800;
+}
+
+/* «u» в названии: оранжевая на светлом фоне, жёлтая на тёмном (как монетка на иконке) */
+.brand-u {
+  color: var(--brand-u, var(--accent));
 }
 
 .loading-screen {

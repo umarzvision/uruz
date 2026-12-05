@@ -57,7 +57,7 @@ export function HomeView({
           <div class="empty-hero-badge">Спокойный день</div>
           <h1 class="empty-hero-title">Сегодня съёмок нет</h1>
           <p class="empty-hero-text">
-            В расписании пока нет предстоящих съёмок. Вставьте текстовое саммари от заказчика — Anjom сам
+            В расписании пока нет предстоящих съёмок. Вставьте текстовое саммари от заказчика — uRuz сам
             разберёт его по полям.
           </p>
           <div class="empty-hero-actions">

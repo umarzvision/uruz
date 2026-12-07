@@ -242,6 +242,30 @@ a {
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* «— план работы» после названия: тот же размер, но спокойнее */
+.brand-tagline {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* На телефоне шапка узкая: «план работы» уходит мелкой второй строкой под uRuz */
+@media (max-width: 560px) {
+  .top-bar .brand-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.05;
+  }
+  .top-bar .brand-tagline {
+    font-size: 0.7rem;
+    letter-spacing: 0;
+  }
+  .top-bar .brand-dash {
+    display: none;
+  }
 }
 
 .status-banner {

@@ -28,6 +28,7 @@ const TG: Record<string, string> = {
   'Ок': 'Хуб',
   'Отмена': 'Бекор',
   'Нет сети': 'Интернет нест',
+  'план работы': 'нақшаи кор',
 
   // Оператор / автор
   'Мои смены': 'Вазифаҳои ман',
@@ -227,6 +228,7 @@ export function I18nProvider({ children }: { children: ComponentChildren }) {
 
   useEffect(() => {
     document.documentElement.lang = lang === 'tg' ? 'tg' : 'ru';
+    document.title = `uRuz — ${translate(lang, 'план работы')}`;
   }, [lang]);
 
   const value = useMemo<I18nContextValue>(

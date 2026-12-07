@@ -56,7 +56,9 @@ export function AuthScreen() {
         <div class="auth-brand">
           <BrandMark size={44} />
           <div>
-            <h1 class="auth-title">uRuz</h1>
+            <h1 class="auth-title">
+              uRuz<span class="brand-tagline"> — {t('план работы')}</span>
+            </h1>
             <p class="auth-sub">{t('Командный планировщик съёмок')}</p>
           </div>
         </div>

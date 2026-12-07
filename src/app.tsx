@@ -176,7 +176,13 @@ function AppShell() {
           >
             <BrandMark size={32} />
             <span class="brand-name">
-              <span class="brand-u">u</span>Ruz
+              <span class="brand-word">
+                <span class="brand-u">u</span>Ruz
+              </span>
+              <span class="brand-tagline">
+                <span class="brand-dash"> — </span>
+                {t('план работы')}
+              </span>
             </span>
           </button>
 

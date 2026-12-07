@@ -4,7 +4,7 @@ import { parseWithClaudeFallback } from '../lib/llmParser';
 import { needsLlmFallback, parseShootSummary } from '../lib/parser';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
-import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
+import { formatDayDate, shootLanguageLabel, statusLabel, useI18n, translateNotification } from '../lib/i18n';
 import { uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
 import { SummaryInput, applyTemplateLabels } from './SummaryInput';
@@ -83,7 +83,7 @@ export function AdManagerView() {
       setRawText('');
       setFiles([]);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Не удалось отправить заявку');
+      setSubmitError(err instanceof Error ? err.message : t('Не удалось отправить заявку'));
     } finally {
       setSubmitting(false);
     }
@@ -97,12 +97,14 @@ export function AdManagerView() {
   }, [data.shoots, currentProfile, isDemoMode]);
 
   return (
-    <section class="ad-manager-wrap" aria-label="Заявка на съёмки">
-      {unreadAlerts.map((n) => (
+    <section class="ad-manager-wrap" aria-label={t('Заявка на съёмки')}>
+      {unreadAlerts.map((n) => {
+        const shown = translateNotification(lang, n.title, n.body ?? '');
+        return (
         <div key={n.id} class="ad-notif-banner" role="status">
           <div>
-            <strong><Icon name="bell" /> {n.title}</strong>
-            {n.body && <div class="ad-notif-body">{n.body}</div>}
+            <strong><Icon name="bell" /> {shown.title}</strong>
+            {shown.body && <div class="ad-notif-body">{shown.body}</div>}
           </div>
           <button
             type="button"
@@ -112,7 +114,8 @@ export function AdManagerView() {
             {t('Ок')}
           </button>
         </div>
-      ))}
+        );
+      })}
 
       <div class="ad-manager-card">
         {sentShoot ? (

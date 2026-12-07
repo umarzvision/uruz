@@ -5,6 +5,7 @@ import { useApp } from '../lib/store';
 import { getSupabaseClient } from '../lib/supabase';
 import { appUrl, suggestLogin, teamAdmin, type TeamAccount } from '../lib/teamAdmin';
 import { Icon } from './Icons';
+import { useI18n } from '../lib/i18n';
 
 type Credential =
   | { kind: 'link'; name: string; link: string }
@@ -496,6 +497,7 @@ export function ChangePasswordCard() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const { t } = useI18n();
 
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -532,7 +534,7 @@ export function ChangePasswordCard() {
   if (!open) {
     return (
       <button type="button" class="btn btn-sm btn-secondary" onClick={() => setOpen(true)}>
-        <Icon name="lock" /> Сменить пароль
+        <Icon name="lock" /> {t('Сменить пароль')}
       </button>
     );
   }
@@ -541,7 +543,7 @@ export function ChangePasswordCard() {
     <form class="change-pass" onSubmit={submit}>
       <div class="form-grid-2">
         <div class="field-box">
-          <label for="cp-1">Новый пароль</label>
+          <label for="cp-1">{t('Новый пароль')}</label>
           <input
             id="cp-1"
             type={show ? 'text' : 'password'}
@@ -551,7 +553,7 @@ export function ChangePasswordCard() {
           />
         </div>
         <div class="field-box">
-          <label for="cp-2">Повторите</label>
+          <label for="cp-2">{t('Повторите')}</label>
           <input
             id="cp-2"
             type={show ? 'text' : 'password'}
@@ -563,15 +565,15 @@ export function ChangePasswordCard() {
       </div>
       <label class="checklist-item">
         <input type="checkbox" checked={show} onChange={(e) => setShow((e.target as HTMLInputElement).checked)} />
-        <span>Показать пароль</span>
+        <span>{t('Показать пароль')}</span>
       </label>
-      {msg && <p class={msg.ok ? 'form-success' : 'form-error'}>{msg.text}</p>}
+      {msg && <p class={msg.ok ? 'form-success' : 'form-error'}>{t(msg.text)}</p>}
       <div class="settings-row-actions">
         <button type="submit" class="btn btn-sm btn-primary" disabled={busy}>
-          {busy ? 'Сохраняем…' : 'Сохранить пароль'}
+          {t(busy ? 'Сохраняем…' : 'Сохранить пароль')}
         </button>
         <button type="button" class="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
-          Отмена
+          {t('Отмена')}
         </button>
       </div>
     </form>

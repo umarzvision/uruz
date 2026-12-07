@@ -25,14 +25,14 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
 
   const addFiles = (list: FileList | File[] | null) => {
     if (!list) return;
     const incoming = Array.from(list).filter(
       (f) => !files.some((x) => x.name === f.name && x.size === f.size)
     );
-    const err = validateAttachmentFiles(incoming, existingCount + files.length, demo);
+    const err = validateAttachmentFiles(incoming, existingCount + files.length, demo, lang);
     if (err) {
       setError(err);
       return;
@@ -77,7 +77,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
         <Icon name="clip" /> {t('Прикрепить файлы')}
       </button>
       <span class="attach-hint">
-        {t('Пресс-релиз, инфо, логотипы от заказчика')} · до {demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB} МБ
+        {t('Пресс-релиз, инфо, логотипы от заказчика')} · {t('до {mb} МБ', { mb: demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB })}
       </span>
 
       {files.length > 0 && (
@@ -92,7 +92,7 @@ export function AttachmentPicker({ files, onChange, demo, disabled, existingCoun
               <button
                 type="button"
                 class="attach-remove"
-                aria-label={`Убрать ${f.name}`}
+                aria-label={`${t('Убрать')} ${f.name}`}
                 disabled={disabled}
                 onClick={() => onChange(files.filter((_, i) => i !== idx))}
               >
@@ -115,6 +115,7 @@ interface ListProps {
 
 /** Сохранённые вложения съёмки: открыть / скачать (подписанная ссылка на 1 час). */
 export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
+  const { t } = useI18n();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -144,7 +145,7 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
       }
     } catch (e) {
       win?.close();
-      setError(e instanceof Error ? e.message : 'Не удалось открыть файл');
+      setError(t(e instanceof Error ? e.message : 'Не удалось открыть файл'));
     } finally {
       setBusyId(null);
     }
@@ -165,7 +166,7 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
                 class="attach-name attach-name--link"
                 onClick={() => open(att, false)}
                 disabled={busyId === key}
-                title="Открыть"
+                title={t('Открыть')}
               >
                 {att.label}
               </button>
@@ -173,8 +174,8 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
               <button
                 type="button"
                 class="attach-remove"
-                aria-label={`Скачать ${att.label}`}
-                title="Скачать"
+                aria-label={`${t('Скачать')} ${att.label}`}
+                title={t('Скачать')}
                 onClick={() => open(att, true)}
                 disabled={busyId === key}
               >
@@ -184,8 +185,8 @@ export function AttachmentList({ attachments, onRemove, compact }: ListProps) {
                 <button
                   type="button"
                   class="attach-remove"
-                  aria-label={`Удалить ${att.label}`}
-                  title="Удалить"
+                  aria-label={`${t('Удалить')} ${att.label}`}
+                  title={t('Удалить')}
                   onClick={() => onRemove(att)}
                 >
                   <Icon name="close" />

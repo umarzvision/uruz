@@ -1,3 +1,4 @@
+import { translate, type Lang } from './i18n';
 import type { IconName } from '../components/Icons';
 import type { AttachmentLink } from '../types/domain';
 import { getSupabaseClient } from './supabase';
@@ -40,17 +41,25 @@ export function fileIcon(name: string): IconName {
 }
 
 /** Проверяет файлы перед загрузкой. Возвращает текст ошибки или null. */
-export function validateAttachmentFiles(files: File[], existingCount: number, demo: boolean): string | null {
+export function validateAttachmentFiles(
+  files: File[],
+  existingCount: number,
+  demo: boolean,
+  lang: Lang = 'ru'
+): string | null {
   if (existingCount + files.length > MAX_ATTACHMENTS_PER_SHOOT) {
-    return `Можно прикрепить не больше ${MAX_ATTACHMENTS_PER_SHOOT} файлов к одной съёмке.`;
+    return translate(lang, 'Можно прикрепить не больше {n} файлов к одной съёмке.', { n: MAX_ATTACHMENTS_PER_SHOOT });
   }
   const limitMb = demo ? MAX_DEMO_ATTACHMENT_MB : MAX_ATTACHMENT_MB;
   for (const f of files) {
-    if (BLOCKED_EXT.test(f.name)) return `Файл «${f.name}» нельзя прикрепить (исполняемый файл).`;
+    if (BLOCKED_EXT.test(f.name)) return translate(lang, 'Файл «{name}» нельзя прикрепить (исполняемый файл).', { name: f.name });
     if (f.size > limitMb * 1024 * 1024) {
-      return `Файл «${f.name}» больше ${limitMb} МБ${demo ? ' (лимит демо-режима)' : ''}.`;
+      return translate(lang, demo ? 'Файл «{name}» больше {mb} МБ (лимит демо-режима).' : 'Файл «{name}» больше {mb} МБ.', {
+        name: f.name,
+        mb: limitMb,
+      });
     }
-    if (f.size === 0) return `Файл «${f.name}» пустой.`;
+    if (f.size === 0) return translate(lang, 'Файл «{name}» пустой.', { name: f.name });
   }
   return null;
 }

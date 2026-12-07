@@ -6,6 +6,7 @@ import { formatRussianDate, getDushanbeParts } from '../lib/time';
 import { Dialog } from './Dialog';
 import { PersonEditCard } from './PersonEditCard';
 import { Icon } from './Icons';
+import { formatFullDate, statusLabel, useI18n } from '../lib/i18n';
 
 export type EntityTarget =
   | { kind: 'client'; id: string }
@@ -27,6 +28,7 @@ export function EntityDrawer({
   onOpenDirectories,
 }: EntityDrawerProps) {
   const { data, conflictsByShoot, now, canEditShoots } = useApp();
+  const { lang, t } = useI18n();
   if (!target) return null;
 
   const todayStr = getDushanbeParts(now).dateStr;
@@ -41,7 +43,7 @@ export function EntityDrawer({
     shoots = data.shoots.filter((s) => s.client_id === client.id);
     const upcomingCount = shoots.filter((s) => s.date && s.date >= todayStr && s.status !== 'cancelled').length;
     const deliveredCount = shoots.filter((s) => s.status === 'delivered').length;
-    subtitle = `Заказчик · всего: ${shoots.length} · предстоят: ${upcomingCount} · сдано: ${deliveredCount}`;
+    subtitle = t('Заказчик · всего: {n} · предстоят: {up} · сдано: {done}', { n: shoots.length, up: upcomingCount, done: deliveredCount });
   } else if (target.kind === 'person') {
     const person = data.people.find((p) => p.id === target.id);
     if (!person) return null;
@@ -53,13 +55,13 @@ export function EntityDrawer({
         s.crew.some((c) => c.person_id === person.id || c.name === person.full_name)
     );
     const upcomingCount = shoots.filter((s) => s.date && s.date >= todayStr && s.status !== 'cancelled').length;
-    subtitle = `${person.role_label} · всего: ${shoots.length} · в расписании: ${upcomingCount}`;
+    subtitle = `${person.role_label} · ${t('всего: {n} · в расписании: {up}', { n: shoots.length, up: upcomingCount })}`;
   } else if (target.kind === 'format') {
     const fmt = data.formats.find((f) => f.id === target.id);
     if (!fmt) return null;
     title = fmt.name;
     shoots = data.shoots.filter((s) => s.format_id === fmt.id);
-    subtitle = `Формат · съёмок: ${shoots.length}`;
+    subtitle = t('Формат · съёмок: {n}', { n: shoots.length });
   }
 
   const clientContacts =
@@ -100,7 +102,7 @@ export function EntityDrawer({
 
       {target.kind === 'client' && clientContacts.length > 0 && (
         <div class="entity-block">
-          <h3 class="entity-section-title">Контакты заказчика</h3>
+          <h3 class="entity-section-title">{t('Контакты заказчика')}</h3>
           <div class="entity-list">
             {clientContacts.map((c) => (
               <div key={c.id} class="entity-row">
@@ -121,7 +123,7 @@ export function EntityDrawer({
 
       {formatEntity && formatEntity.default_checklist.length > 0 && (
         <div class="entity-block">
-          <h3 class="entity-section-title">Шаблон чек-листа формата</h3>
+          <h3 class="entity-section-title">{t('Шаблон чек-листа формата')}</h3>
           <ul class="entity-checklist-preview">
             {formatEntity.default_checklist.map((item, idx) => (
               <li key={idx}>{item}</li>
@@ -131,9 +133,9 @@ export function EntityDrawer({
       )}
 
       <div class="entity-block">
-        <h3 class="entity-section-title">Связанные съёмки</h3>
+        <h3 class="entity-section-title">{t('Связанные съёмки')}</h3>
         {shoots.length === 0 ? (
-          <p class="muted-empty">Съёмок пока нет.</p>
+          <p class="muted-empty">{t('Съёмок пока нет.')}</p>
         ) : (
           <div class="day-shoots-list">
             {shoots.map((s) => {
@@ -156,10 +158,10 @@ export function EntityDrawer({
                   <div class="shoot-row-main">
                     <div class="shoot-row-top">
                       <span class="shoot-row-title">{s.topic}</span>
-                      {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
+                      {hasConflict && <span title={t('Конфликт расписания')}><Icon name="warning" /></span>}
                     </div>
                     <div class="shoot-row-sub">
-                      {formatRussianDate(s.date, { withYear: true })} · {st.label}
+                      {lang === 'tg' ? formatFullDate(s.date, lang) : formatRussianDate(s.date, { withYear: true })} · {statusLabel(s.status, lang)}
                     </div>
                   </div>
                   <span class="shoot-row-chevron" aria-hidden="true">›</span>
@@ -180,7 +182,7 @@ export function EntityDrawer({
               onOpenDirectories();
             }}
           >
-            <Icon name="book" /> Открыть справочники
+            <Icon name="book" /> {t('Открыть справочники')}
           </button>
         </div>
       )}

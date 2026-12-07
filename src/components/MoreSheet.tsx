@@ -33,6 +33,8 @@ import { displayLogin } from '../lib/teamAdmin';
 import { PersonPhotoEditor } from './PersonAvatar';
 import { ShootRowCrew } from './ShootRowCrew';
 import { Icon } from './Icons';
+import { formatDayDate, statusLabel, useI18n } from '../lib/i18n';
+import { useContentTranslation } from '../lib/contentTranslation';
 
 interface MoreSheetProps {
   open: boolean;
@@ -90,6 +92,7 @@ export function MoreSheet({
     now,
   } = useApp();
   const teamAccounts = useTeamAccounts(canManageTeam && !isDemoMode);
+  const { lang, t } = useI18n();
 
   const [tab, setTab] = useState<'upcoming' | 'settings'>(initialTab);
   const [filter, setFilter] = useState<ShootFilter>(initialFilter);
@@ -108,11 +111,15 @@ export function MoreSheet({
     () => filterShoots(data.shoots, filter, data, conflictsByShoot, currentProfile, now),
     [data, filter, conflictsByShoot, currentProfile, now]
   );
+  const tr = useContentTranslation(
+    lang === 'tg' && !isDemoMode,
+    filteredShoots.slice(0, 30).flatMap((s) => [s.topic, data.formats.find((f) => f.id === s.format_id)?.name ?? ''])
+  );
 
   const handleSaveSupabase = (e: Event) => {
     e.preventDefault();
     saveRuntimeSupabaseConfig(sbUrl, sbKey);
-    setSavedMsg('Сохранено! Перезагрузите страницу для применения.');
+    setSavedMsg(t('Сохранено! Перезагрузите страницу для применения.'));
     setTimeout(() => window.location.reload(), 600);
   };
 
@@ -121,12 +128,12 @@ export function MoreSheet({
     setPushPrefs(next);
     if (checked) {
       const res = await enableNotificationsAndSync(next, currentProfile?.id);
-      setPushMsg(res.message);
+      setPushMsg(t(res.message));
       if (!res.granted) {
         setPushPrefs({ ...next, enabled: false });
       }
     } else {
-      setPushMsg('Напоминания отключены');
+      setPushMsg(t('Напоминания отключены'));
     }
   };
 
@@ -152,7 +159,7 @@ export function MoreSheet({
     <Dialog
       open={open}
       onClose={onClose}
-      title={tab === 'upcoming' ? 'Съёмки и фильтры' : 'Настройки и команда'}
+      title={t(tab === 'upcoming' ? 'Съёмки и фильтры' : 'Настройки и команда')}
       variant="sheet"
     >
       <div class="segmented" style={{ marginBottom: '12px' }}>
@@ -161,14 +168,14 @@ export function MoreSheet({
           class={`seg-btn ${tab === 'upcoming' ? 'is-active' : ''}`}
           onClick={() => setTab('upcoming')}
         >
-          Съёмки ({filteredShoots.length})
+          {t('Съёмки')} ({filteredShoots.length})
         </button>
         <button
           type="button"
           class={`seg-btn ${tab === 'settings' ? 'is-active' : ''}`}
           onClick={() => setTab('settings')}
         >
-          Настройки
+          {t('Настройки')}
         </button>
       </div>
 
@@ -182,7 +189,7 @@ export function MoreSheet({
                 class={`status-choice ${Object.keys(filter).length === 0 ? 'is-active' : ''}`}
                 onClick={() => setFilter({})}
               >
-                Все
+                {t('Все')}
               </button>
               {savedViews.map((v) => (
                 <span key={v.id} class="saved-view-chip">
@@ -197,7 +204,7 @@ export function MoreSheet({
                     <button
                       type="button"
                       class="chip-x"
-                      aria-label={`Удалить вид ${v.name}`}
+                      aria-label={`${t('Удалить вид')} ${v.name}`}
                       onClick={() => deleteFilterView(v.id)}
                     >
                       ×
@@ -210,7 +217,7 @@ export function MoreSheet({
                 class={`status-choice ${showFilterBar ? 'is-active' : ''}`}
                 onClick={() => setShowFilterBar((v) => !v)}
               >
-                <Icon name="settings" /> Фильтры
+                <Icon name="settings" /> {t('Фильтры')}
               </button>
             </div>
           )}
@@ -219,7 +226,7 @@ export function MoreSheet({
             <div class="settings-card">
               <div class="form-grid-2">
                 <div class="field-box">
-                  <label for="flt-period">Период</label>
+                  <label for="flt-period">{t('Период')}</label>
                   <select
                     id="flt-period"
                     value={filter.period ?? 'all'}
@@ -227,16 +234,16 @@ export function MoreSheet({
                       setFilter({ ...filter, period: (e.target as HTMLSelectElement).value as ShootFilter['period'] })
                     }
                   >
-                    <option value="all">Все даты</option>
-                    <option value="today">Сегодня</option>
-                    <option value="week">Эта неделя</option>
-                    <option value="month">Этот месяц</option>
-                    <option value="past">Прошедшие</option>
+                    <option value="all">{t('Все даты')}</option>
+                    <option value="today">{t('Сегодня')}</option>
+                    <option value="week">{t('Эта неделя')}</option>
+                    <option value="month">{t('Этот месяц')}</option>
+                    <option value="past">{t('Прошедшие')}</option>
                   </select>
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-status">Статус</label>
+                  <label for="flt-status">{t('Статус')}</label>
                   <select
                     id="flt-status"
                     value={filter.status ?? 'all'}
@@ -244,15 +251,15 @@ export function MoreSheet({
                       setFilter({ ...filter, status: (e.target as HTMLSelectElement).value as ShootStatus | 'all' })
                     }
                   >
-                    <option value="all">Любой</option>
+                    <option value="all">{t('Любой')}</option>
                     {SHOOT_STATUSES.map((s) => (
-                      <option key={s.id} value={s.id}>{s.label}</option>
+                      <option key={s.id} value={s.id}>{statusLabel(s.id, lang)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-client">Заказчик</label>
+                  <label for="flt-client">{t('Заказчик')}</label>
                   <select
                     id="flt-client"
                     value={filter.clientId ?? 'all'}
@@ -260,7 +267,7 @@ export function MoreSheet({
                       setFilter({ ...filter, clientId: (e.target as HTMLSelectElement).value })
                     }
                   >
-                    <option value="all">Все заказчики</option>
+                    <option value="all">{t('Все заказчики')}</option>
                     {data.clients.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
@@ -268,7 +275,7 @@ export function MoreSheet({
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-person">Автор / оператор</label>
+                  <label for="flt-person">{t('Автор / оператор')}</label>
                   <select
                     id="flt-person"
                     value={filter.personId ?? 'all'}
@@ -276,7 +283,7 @@ export function MoreSheet({
                       setFilter({ ...filter, personId: (e.target as HTMLSelectElement).value })
                     }
                   >
-                    <option value="all">Все</option>
+                    <option value="all">{t('Все')}</option>
                     {data.people.map((p) => (
                       <option key={p.id} value={p.id}>{p.full_name}</option>
                     ))}
@@ -284,7 +291,7 @@ export function MoreSheet({
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-prio">Приоритет</label>
+                  <label for="flt-prio">{t('Приоритет')}</label>
                   <select
                     id="flt-prio"
                     value={filter.priority ?? 'all'}
@@ -292,15 +299,15 @@ export function MoreSheet({
                       setFilter({ ...filter, priority: (e.target as HTMLSelectElement).value as ShootPriority | 'all' })
                     }
                   >
-                    <option value="all">Любой</option>
+                    <option value="all">{t('Любой')}</option>
                     {(Object.keys(PRIORITY_META) as ShootPriority[]).map((p) => (
-                      <option key={p} value={p}>{PRIORITY_META[p].label}</option>
+                      <option key={p} value={p}>{t(PRIORITY_META[p].label)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div class="field-box">
-                  <label for="flt-imp">Важность</label>
+                  <label for="flt-imp">{t('Важность')}</label>
                   <select
                     id="flt-imp"
                     value={filter.importance ?? 'all'}
@@ -308,9 +315,9 @@ export function MoreSheet({
                       setFilter({ ...filter, importance: (e.target as HTMLSelectElement).value as ShootImportance | 'all' })
                     }
                   >
-                    <option value="all">Любая</option>
+                    <option value="all">{t('Любая')}</option>
                     {(Object.keys(IMPORTANCE_META) as ShootImportance[]).map((imp) => (
-                      <option key={imp} value={imp}>{IMPORTANCE_META[imp].label}</option>
+                      <option key={imp} value={imp}>{t(IMPORTANCE_META[imp].label)}</option>
                     ))}
                   </select>
                 </div>
@@ -323,7 +330,7 @@ export function MoreSheet({
                     checked={Boolean(filter.onlyMine)}
                     onChange={(e) => setFilter({ ...filter, onlyMine: (e.target as HTMLInputElement).checked })}
                   />
-                  <span>Мои съёмки</span>
+                  <span>{t('Мои съёмки')}</span>
                 </label>
                 <label class="checklist-item">
                   <input
@@ -333,7 +340,7 @@ export function MoreSheet({
                       setFilter({ ...filter, onlyConflicts: (e.target as HTMLInputElement).checked })
                     }
                   />
-                  <span>Только с конфликтами ({conflictsByShoot.size})</span>
+                  <span>{t('Только с конфликтами')} ({conflictsByShoot.size})</span>
                 </label>
               </div>
 
@@ -351,16 +358,16 @@ export function MoreSheet({
                   type="text"
                   value={newViewName}
                   onInput={(e) => setNewViewName((e.target as HTMLInputElement).value)}
-                  placeholder="Сохранить текущий вид как…"
+                  placeholder={t('Сохранить текущий вид как…')}
                 />
-                <button type="submit" class="btn btn-sm btn-secondary">Сохранить</button>
+                <button type="submit" class="btn btn-sm btn-secondary">{t('Сохранить')}</button>
               </form>
             </div>
           )}
 
           <div class="day-shoots-list">
             {filteredShoots.length === 0 ? (
-              <p class="muted-empty">По выбранным фильтрам съёмок не найдено.</p>
+              <p class="muted-empty">{t('По выбранным фильтрам съёмок не найдено.')}</p>
             ) : (
               filteredShoots.map((s) => {
                 const resolved = resolveShootEntities(s, data);
@@ -382,12 +389,17 @@ export function MoreSheet({
                     </div>
                     <div class="shoot-row-main">
                       <div class="shoot-row-top">
-                        <span class="shoot-row-title">{s.topic}</span>
+                        <span class="shoot-row-title">{tr(s.topic)}</span>
                         {s.importance === 'vip' && <span class="vip-star"><Icon name="star" /></span>}
-                        {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
+                        {hasConflict && <span title={t('Конфликт расписания')}><Icon name="warning" /></span>}
                       </div>
                       <div class="shoot-row-sub">
-                        {[formatRussianDate(s.date, { withYear: false }), resolved.format?.name].filter(Boolean).join(' · ')}
+                        {[
+                          lang === 'tg' ? formatDayDate(s.date, lang) : formatRussianDate(s.date, { withYear: false }),
+                          resolved.format?.name ? tr(resolved.format.name) : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </div>
                       <ShootRowCrew resolved={resolved} />
                     </div>
@@ -404,9 +416,9 @@ export function MoreSheet({
         <div class="settings-stack">
           {canManageTeam && (
             <div class="settings-card">
-              <h3 class="entity-section-title">Режим интерфейса (предпросмотр)</h3>
+              <h3 class="entity-section-title">{t('Режим интерфейса (предпросмотр)')}</h3>
               <p class="meta-muted" style={{ marginBottom: '8px' }}>
-                Проверьте, как приложение выглядит для каждой роли:
+                {t('Проверьте, как приложение выглядит для каждой роли:')}
               </p>
               <div class="segmented">
                 {(
@@ -426,7 +438,7 @@ export function MoreSheet({
                       onClose();
                     }}
                   >
-                    {m.label}
+                    {t(m.label)}
                   </button>
                 ))}
               </div>
@@ -435,7 +447,7 @@ export function MoreSheet({
 
           {activeViewMode === 'admin' && (
             <div class="settings-card">
-              <h3 class="entity-section-title">Инструменты команды</h3>
+              <h3 class="entity-section-title">{t('Инструменты команды')}</h3>
               <div class="settings-row-actions">
                 <button
                   type="button"
@@ -445,7 +457,7 @@ export function MoreSheet({
                     onOpenDirectories();
                   }}
                 >
-                  <Icon name="book" /> Справочники
+                  <Icon name="book" /> {t('Справочники')}
                 </button>
                 <button
                   type="button"
@@ -455,7 +467,7 @@ export function MoreSheet({
                     onOpenInsights('deadlines');
                   }}
                 >
-                  <Icon name="clapper" /> Монтаж
+                  <Icon name="clapper" /> {t('Монтаж')}
                 </button>
                 <button
                   type="button"
@@ -465,7 +477,7 @@ export function MoreSheet({
                     onOpenInsights('workload');
                   }}
                 >
-                  <Icon name="users" /> Нагрузка
+                  <Icon name="users" /> {t('Нагрузка')}
                 </button>
                 <button
                   type="button"
@@ -475,7 +487,7 @@ export function MoreSheet({
                     onOpenInsights('stats');
                   }}
                 >
-                  <Icon name="chart" /> Статистика
+                  <Icon name="chart" /> {t('Статистика')}
                 </button>
                 <button
                   type="button"
@@ -485,7 +497,7 @@ export function MoreSheet({
                     onOpenInsights('backup');
                   }}
                 >
-                  <Icon name="download" /> Экспорт / Импорт
+                  <Icon name="download" /> {t('Экспорт / Импорт')}
                 </button>
                 <button
                   type="button"
@@ -495,21 +507,21 @@ export function MoreSheet({
                     onOpenInsights('trash');
                   }}
                 >
-                  <Icon name="trash" /> Корзина
+                  <Icon name="trash" /> {t('Корзина')}
                 </button>
               </div>
             </div>
           )}
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Напоминания (Push / браузер)</h3>
+            <h3 class="entity-section-title">{t('Напоминания (Push / браузер)')}</h3>
             <label class="checklist-item" style={{ marginBottom: '8px' }}>
               <input
                 type="checkbox"
                 checked={pushPrefs.enabled}
                 onChange={(e) => handleTogglePush((e.target as HTMLInputElement).checked)}
               />
-              <span>Включить напоминания о съёмках</span>
+              <span>{t('Включить напоминания о съёмках')}</span>
             </label>
 
             <div class="pill-scroller" style={{ marginBottom: '8px' }}>
@@ -524,7 +536,7 @@ export function MoreSheet({
                   class={`status-choice ${pushPrefs.offsets.includes(opt.min) ? 'is-active' : ''}`}
                   onClick={() => toggleOffset(opt.min)}
                 >
-                  {opt.label}
+                  {t(opt.label)}
                 </button>
               ))}
             </div>
@@ -537,21 +549,21 @@ export function MoreSheet({
                   setPushPrefs({ ...pushPrefs, onlyMyShoots: (e.target as HTMLInputElement).checked })
                 }
               />
-              <span>Напоминать только о моих съёмках</span>
+              <span>{t('Напоминать только о моих съёмках')}</span>
             </label>
 
             {pushMsg && <p class="inline-warn" style={{ marginBottom: '8px' }}>{pushMsg}</p>}
             {pushPrefs.enabled && (
               <button type="button" class="btn btn-sm btn-ghost" onClick={sendTestNotification}>
-                Проверить уведомление
+                {t('Проверить уведомление')}
               </button>
             )}
           </div>
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Конфликты и дорога</h3>
+            <h3 class="entity-section-title">{t('Конфликты и дорога')}</h3>
             <p class="meta-muted" style={{ marginBottom: '8px' }}>
-              Предупреждать, если между съёмками у ведущего или оператора меньше:
+              {t('Предупреждать, если между съёмками у ведущего или оператора меньше:')}
             </p>
             <div class="segmented">
               {[30, 45, 60, 90].map((m) => (
@@ -561,28 +573,28 @@ export function MoreSheet({
                   class={`seg-btn ${conflictThresholdMinutes === m ? 'is-active' : ''}`}
                   onClick={() => setConflictThresholdMinutes(m)}
                 >
-                  {m} мин
+                  {t('{n} мин', { n: m })}
                 </button>
               ))}
             </div>
           </div>
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Календарь .ics (Apple / Google Calendar)</h3>
+            <h3 class="entity-section-title">{t('Календарь .ics (Apple / Google Calendar)')}</h3>
             <div class="settings-row-actions">
               <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportAllIcs}>
-                <Icon name="calendar" /> Скачать все съёмки (.ics)
+                <Icon name="calendar" /> {t('Скачать все съёмки (.ics)')}
               </button>
             </div>
             {icsSubscribeUrl && (
               <p class="meta-muted" style={{ marginTop: '8px', wordBreak: 'break-all' }}>
-                Адрес подписки (Edge Function): <code>{icsSubscribeUrl}?token=...</code>
+                {t('Адрес подписки (Edge Function):')} <code>{icsSubscribeUrl}?token=...</code>
               </p>
             )}
           </div>
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Оформление</h3>
+            <h3 class="entity-section-title">{t('Оформление')}</h3>
             <div class="segmented">
               {(
                 [
@@ -597,14 +609,14 @@ export function MoreSheet({
                   class={`seg-btn ${theme === opt.id ? 'is-active' : ''}`}
                   onClick={() => setTheme(opt.id)}
                 >
-                  {opt.label}
+                  {t(opt.label)}
                 </button>
               ))}
             </div>
           </div>
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Карта по умолчанию</h3>
+            <h3 class="entity-section-title">{t('Карта по умолчанию')}</h3>
             <div class="segmented">
               {MAP_PROVIDERS.map((p) => (
                 <button
@@ -613,35 +625,39 @@ export function MoreSheet({
                   class={`seg-btn ${mapProvider === p.id ? 'is-active' : ''}`}
                   onClick={() => setMapProvider(p.id as MapProvider)}
                 >
-                  {p.label}
+                  {t(p.label)}
                 </button>
               ))}
             </div>
           </div>
 
           <div class="settings-card">
-            <h3 class="entity-section-title">Аккаунт и команда</h3>
+            <h3 class="entity-section-title">{t('Аккаунт и команда')}</h3>
             <p class="meta-muted" style={{ marginBottom: '10px' }}>
               {isDemoMode
-                ? 'Сейчас работает локальный демо-режим (данные хранятся на этом устройстве).'
-                : `Вы вошли как ${currentProfile?.full_name} (${displayLogin(currentProfile?.email)}), роль: ${ROLE_LABELS[currentProfile?.role ?? 'member']}`}
+                ? t('Сейчас работает локальный демо-режим (данные хранятся на этом устройстве).')
+                : t('Вы вошли как {name} ({login}), роль: {role}', {
+                    name: currentProfile?.full_name ?? '',
+                    login: displayLogin(currentProfile?.email),
+                    role: t(ROLE_LABELS[currentProfile?.role ?? 'member']),
+                  })}
             </p>
 
             {!isDemoMode && (
               <div class="settings-row-actions">
                 <button type="button" class="btn btn-sm btn-secondary" onClick={refreshFromRemote}>
-                  <Icon name="refresh" /> Синхронизировать
+                  <Icon name="refresh" /> {t('Синхронизировать')}
                 </button>
                 <ChangePasswordCard />
                 <button type="button" class="btn btn-sm btn-danger-ghost" onClick={signOut}>
-                  Выйти
+                  {t('Выйти')}
                 </button>
               </div>
             )}
 
             {canManageTeam && !isDemoMode && <AddMemberCard onCreated={teamAccounts.reload} />}
             {canManageTeam && !isDemoMode && teamAccounts.error && (
-              <p class="inline-warn">Способы входа: {teamAccounts.error}</p>
+              <p class="inline-warn">{t('Способы входа:')} {teamAccounts.error}</p>
             )}
 
             {canManageTeam && data.profiles.length > 0 && (
@@ -654,12 +670,12 @@ export function MoreSheet({
                         return linkedPerson ? <PersonPhotoEditor person={linkedPerson} /> : null;
                       })()}
                       <strong>{prof.full_name || prof.email}</strong>
-                      {prof.role === 'pending' && <span class="pending-badge">новый — выдайте роль</span>}
+                      {prof.role === 'pending' && <span class="pending-badge">{t('новый — выдайте роль')}</span>}
                       <span class="meta-muted"> · {displayLogin(prof.email)}</span>
                     </div>
                     <div class="team-role-controls">
                       <select
-                        aria-label={`Роль для ${prof.email}`}
+                        aria-label={`${t('Роль')}: ${prof.email}`}
                         value={prof.role}
                         onChange={(e) =>
                           updateMemberProfile(prof.id, {
@@ -667,17 +683,17 @@ export function MoreSheet({
                           })
                         }
                       >
-                        {prof.role === 'pending' && <option value="pending">Ожидает доступа</option>}
-                        <option value="admin">Админ</option>
-                        <option value="ad_manager">Рекламный менеджер</option>
-                        <option value="operator">Оператор</option>
-                        <option value="author">Автор</option>
-                        {prof.role === 'member' && <option value="member">Оператор / Автор (старая)</option>}
-                        {prof.role === 'manager' && <option value="manager">Координатор</option>}
+                        {prof.role === 'pending' && <option value="pending">{t('Ожидает доступа')}</option>}
+                        <option value="admin">{t('Админ')}</option>
+                        <option value="ad_manager">{t('Рекламный менеджер')}</option>
+                        <option value="operator">{t('Оператор')}</option>
+                        <option value="author">{t('Автор')}</option>
+                        {prof.role === 'member' && <option value="member">{t('Оператор / Автор (старая)')}</option>}
+                        {prof.role === 'manager' && <option value="manager">{t('Координатор')}</option>}
                       </select>
 
                       <select
-                        aria-label={`Сотрудник для ${prof.email}`}
+                        aria-label={`${t('Сотрудник')}: ${prof.email}`}
                         value={prof.person_id ?? ''}
                         onChange={(e) =>
                           updateMemberProfile(prof.id, {
@@ -685,7 +701,7 @@ export function MoreSheet({
                           })
                         }
                       >
-                        <option value="">Привязать к имени…</option>
+                        <option value="">{t('Привязать к имени…')}</option>
                         {data.people.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.full_name}
@@ -708,16 +724,16 @@ export function MoreSheet({
 
             {isDemoMode && (
               <button type="button" class="btn btn-sm btn-ghost" onClick={resetDemoData}>
-                Сбросить демо-данные
+                {t('Сбросить демо-данные')}
               </button>
             )}
           </div>
 
           {!currentCfg.fromEnv && (
             <form class="settings-card" onSubmit={handleSaveSupabase}>
-              <h3 class="entity-section-title">Подключение к Supabase</h3>
+              <h3 class="entity-section-title">{t('Подключение к Supabase')}</h3>
               <p class="meta-muted" style={{ marginBottom: '10px' }}>
-                Для работы в команде вставьте Project URL и anon public key из Supabase.
+                {t('Для работы в команде вставьте Project URL и anon public key из Supabase.')}
               </p>
               <div class="field-box">
                 <label for="sb-url">Supabase URL</label>
@@ -741,7 +757,7 @@ export function MoreSheet({
               </div>
               {savedMsg && <p class="form-success">{savedMsg}</p>}
               <button type="submit" class="btn btn-sm btn-primary" style={{ marginTop: '10px' }}>
-                Подключить команду
+                {t('Подключить команду')}
               </button>
             </form>
           )}

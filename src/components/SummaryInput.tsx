@@ -75,7 +75,7 @@ export function buildExampleSummary(withOperator: boolean, lang: Lang = 'ru'): s
       'Муаллиф: Субхон Джалилов',
       ...(withOperator ? ['Оператор: Фарход Каримов'] : []),
       'Забон: Тоҷикӣ',
-      'Суроға: Айнӣ, 50/2, БЦ Созидание (ориентир Ёрии таъҷилӣ)',
+      'Суроға: Айнӣ, 50/2, БЦ Созидание (нишонӣ: Ёрии таъҷилӣ)',
       `Сана: ${Number(d)}.${m}`,
       'Вақт: 14:30',
       'Тамос: 444448888 - Азиза пиар-менеҷер',
@@ -138,7 +138,7 @@ export function SummaryInput({
   return (
     <div class="summary-input">
       <div class="summary-input-bar">
-        <div class="segmented segmented--compact" role="tablist" aria-label="Режим поля">
+        <div class="segmented segmented--compact" role="tablist" aria-label={t('Режим поля')}>
           <button
             type="button"
             role="tab"
@@ -164,7 +164,7 @@ export function SummaryInput({
       {tab === 'write' ? (
         <>
           <label class="visually-hidden" for={id}>
-            Текст саммари
+            {t('Текст саммари')}
           </label>
           <div class="ghost-field">
             {/* Подсказки по строкам: исчезает только та, в строке которой уже есть текст */}

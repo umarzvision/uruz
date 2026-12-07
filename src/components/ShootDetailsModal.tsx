@@ -22,7 +22,15 @@ import { triggerHaptic, useApp } from '../lib/store';
 import { deleteAttachmentFile, uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
 import { PersonAvatar } from './PersonAvatar';
-import { formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
+import {
+  formatDayDate,
+  formatShortDateTime,
+  shootLanguageLabel,
+  statusLabel,
+  translateChangeLine,
+  useI18n,
+} from '../lib/i18n';
+import { useContentTranslation } from '../lib/contentTranslation';
 import { formatRussianDate } from '../lib/time';
 import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
@@ -59,8 +67,23 @@ export function ShootDetailsPanel({
     conflictsByShoot,
     canEditShoot,
     canManageTeam,
+    isDemoMode,
   } = useApp();
   const { lang, t } = useI18n();
+  const liveForTr = shoot ? data.shoots.find((s) => s.id === shoot.id) ?? shoot : null;
+  const tr = useContentTranslation(
+    lang === 'tg' && !isDemoMode,
+    liveForTr
+      ? [
+          liveForTr.topic,
+          data.formats.find((f) => f.id === liveForTr.format_id)?.name ?? '',
+          liveForTr.landmark,
+          liveForTr.notes,
+          data.contacts.find((c) => c.id === liveForTr.contact_id)?.role ?? '',
+          ...liveForTr.checklist.map((c) => c.text),
+        ]
+      : []
+  );
 
   const [showRaw, setShowRaw] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -105,7 +128,7 @@ export function ShootDetailsPanel({
       triggerHaptic(8);
       flashToast(msg);
     } catch {
-      flashToast('Не удалось скопировать');
+      flashToast(t('Не удалось скопировать'));
     }
   };
 
@@ -119,13 +142,13 @@ export function ShootDetailsPanel({
         // fallback to clipboard
       }
     }
-    await copyText(summaryText, 'Саммари скопировано');
+    await copyText(summaryText, t('Саммари скопировано'));
   };
 
   const handleExportIcs = () => {
     const ics = buildShootIcs(resolved);
     downloadTextFile(`shoot-${liveShoot.date || 'uruz'}.ics`, ics);
-    flashToast('Файл .ics скачан');
+    flashToast(t('Файл .ics скачан'));
   };
 
   const handleToggleChecklist = async (itemId: string) => {
@@ -152,44 +175,46 @@ export function ShootDetailsPanel({
 
       {liveShoot.status === 'draft' && canManageTeam && (
         <div class="accept-order-banner">
-          <span>Заявка ожидает подтверждения</span>
+          <span>{t('Заявка ожидает подтверждения')}</span>
           <button
             type="button"
             class="btn btn-sm btn-primary"
             onClick={async () => {
               await acceptShootOrder(liveShoot.id);
-              flashToast('Заявка принята, менеджеру отправлено уведомление');
+              flashToast(t('Заявка принята, менеджеру отправлено уведомление'));
             }}
           >
-            <Icon name="check" /> Принять заявку
+            <Icon name="check" /> {t('Принять заявку')}
           </button>
         </div>
       )}
 
       {shootConflicts.length > 0 && (
         <div class="conflict-banner" role="alert">
-          <strong><Icon name="warning" /> Конфликт расписания:</strong>
+          <strong><Icon name="warning" /> {t('Конфликт расписания:')}</strong>
           {shootConflicts.map((c, idx) => (
             <div key={idx} class="conflict-row">
               <span>
-                {c.personName}: {c.kind === 'overlap' ? 'пересечение' : `пауза ${c.gapMinutes} мин`} с «{c.otherShoot.topic}» ({c.otherShoot.time_start})
+                {c.personName}:{' '}
+                {c.kind === 'overlap' ? t('пересечение') : t('пауза {n} мин', { n: c.gapMinutes })}{' '}
+                {t('с')} «{tr(c.otherShoot.topic)}» ({c.otherShoot.time_start})
               </span>
               <button
                 type="button"
                 class="inline-link-pill"
                 onClick={() => onSelectShoot(c.otherShoot)}
               >
-                Открыть
+                {t('Открыть')}
               </button>
             </div>
           ))}
           {canEditShoots && (
             <div class="conflict-actions">
               <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit('time')}>
-                <Icon name="clock" /> Изменить время
+                <Icon name="clock" /> {t('Изменить время')}
               </button>
               <button type="button" class="btn btn-sm btn-ghost" onClick={() => openEdit('people')}>
-                <Icon name="users" /> Сменить людей
+                <Icon name="users" /> {t('Сменить людей')}
               </button>
             </div>
           )}
@@ -204,14 +229,14 @@ export function ShootDetailsPanel({
             style={{ '--pill-color': resolved.format.color } as Record<string, string>}
             onClick={() => onOpenEntity({ kind: 'format', id: resolved.format!.id })}
           >
-            <Icon name="clapper" /> {resolved.format.name}
+            <Icon name="clapper" /> {tr(resolved.format.name)}
           </button>
         ) : canEditShoots ? (
           <button type="button" class="entity-chip entity-chip--add" onClick={() => openEdit('format')}>
-            ＋ Формат
+            ＋ {t('Формат')}
           </button>
         ) : (
-          <span class="entity-chip entity-chip--muted">Формат не указан</span>
+          <span class="entity-chip entity-chip--muted">{t('Формат не указан')}</span>
         )}
 
         {resolved.client ? (
@@ -225,7 +250,7 @@ export function ShootDetailsPanel({
         ) : (
           canEditShoots && (
             <button type="button" class="entity-chip entity-chip--add" onClick={() => openEdit('client')}>
-              ＋ Заказчик
+              ＋ {t('Заказчик')}
             </button>
           )
         )}
@@ -239,8 +264,8 @@ export function ShootDetailsPanel({
 
       {embedded && (
         <h2 class="details-embedded-title">
-          {liveShoot.topic}
-          {editBtn('topic', 'Изменить тему')}
+          {tr(liveShoot.topic)}
+          {editBtn('topic', t('Изменить тему'))}
         </h2>
       )}
 
@@ -270,7 +295,7 @@ export function ShootDetailsPanel({
           </span>
           {liveShoot.date && <span class="de-arrow" aria-hidden="true">{t('Календарь')} ›</span>}
         </button>
-        {editBtn('date', 'Изменить дату и время')}
+        {editBtn('date', t('Изменить дату и время'))}
         </div>
 
         {!liveShoot.address && canEditShoots && (
@@ -295,12 +320,12 @@ export function ShootDetailsPanel({
                 <span class="de-label">{t('Адрес')}</span>
                 <span class="de-value">
                   {liveShoot.address}
-                  {liveShoot.landmark && <span class="meta-muted"> ({liveShoot.landmark})</span>}
+                  {liveShoot.landmark && <span class="meta-muted"> ({tr(liveShoot.landmark)})</span>}
                 </span>
               </span>
               <span class="de-arrow" aria-hidden="true">{t('Карты')} ›</span>
             </button>
-            {editBtn('address', 'Изменить адрес')}
+            {editBtn('address', t('Изменить адрес'))}
             </div>
             {showMapPicker && (
               <div class="sub-action-bar">
@@ -324,11 +349,11 @@ export function ShootDetailsPanel({
                       [liveShoot.address, liveShoot.landmark ? `(${liveShoot.landmark})` : '']
                         .filter(Boolean)
                         .join(' '),
-                      'Адрес скопирован'
+                      t('Адрес скопирован')
                     )
                   }
                 >
-                  Копировать
+                  {t('Копировать')}
                 </button>
               </div>
             )}
@@ -341,7 +366,7 @@ export function ShootDetailsPanel({
             <span class="de-label">{t('Язык съёмки')}</span>
             {canEditShoots ? (
               <input
-                aria-label="Язык съёмки"
+                aria-label={t('Язык съёмки')}
                 type="text"
                 list="anjom-det-languages"
                 class="inline-lang-input"
@@ -456,7 +481,7 @@ export function ShootDetailsPanel({
           <div class="detail-entity-row detail-entity-row--static">
             <span class="de-icon"><CameraIcon size={20} /></span>
             <span class="de-content">
-              <span class="de-label">Съёмочная группа</span>
+              <span class="de-label">{t('Съёмочная группа')}</span>
               <span class="de-value">
                 {liveShoot.crew.map((c) => `${c.role}: ${c.name}`).join(' · ')}
               </span>
@@ -484,18 +509,18 @@ export function ShootDetailsPanel({
               <span class="de-icon" aria-hidden="true"><Icon name="phone" /></span>
               <span class="de-content">
                 <span class="de-label">
-                  {t('Контакт')} · {[resolved.contact.name, resolved.contact.role].filter(Boolean).join(', ')}
+                  {t('Контакт')} · {[resolved.contact.name, tr(resolved.contact.role ?? '')].filter(Boolean).join(', ')}
                 </span>
-                <span class="de-value">{resolved.contact.phone || 'Без номера'}</span>
+                <span class="de-value">{resolved.contact.phone || t('Без номера')}</span>
               </span>
               <span class="de-arrow" aria-hidden="true">{t('Связаться')} ›</span>
             </button>
-            {editBtn('contact', 'Изменить контакт')}
+            {editBtn('contact', t('Изменить контакт'))}
             </div>
             {showPhoneActions && resolved.contact.phone && (
               <div class="sub-action-bar">
                 <a href={buildTelHref(resolved.contact.phone)} class="btn btn-sm btn-primary">
-                  Позвонить
+                  {t('Позвонить')}
                 </a>
                 <a
                   href={buildWhatsAppHref(resolved.contact.phone)}
@@ -516,9 +541,9 @@ export function ShootDetailsPanel({
                 <button
                   type="button"
                   class="btn btn-sm btn-ghost"
-                  onClick={() => copyText(resolved.contact!.phone, 'Номер скопирован')}
+                  onClick={() => copyText(resolved.contact!.phone, t('Номер скопирован'))}
                 >
-                  Копировать
+                  {t('Копировать')}
                 </button>
               </div>
             )}
@@ -551,7 +576,7 @@ export function ShootDetailsPanel({
 
         <div class="form-grid-2">
           <div class="control-group">
-            <span class="control-label">Приоритет</span>
+            <span class="control-label">{t('Приоритет')}</span>
             <div class="segmented">
               {(Object.keys(PRIORITY_META) as ShootPriority[]).map((p) => (
                 <button
@@ -562,14 +587,14 @@ export function ShootDetailsPanel({
                   onClick={() => updateShoot(liveShoot.id, { priority: p }, 'priority_changed')}
                 >
                   <span class="matrix-dot" style={{ backgroundColor: PRIORITY_META[p].color }} />
-                  {PRIORITY_META[p].label}
+                  {t(PRIORITY_META[p].label)}
                 </button>
               ))}
             </div>
           </div>
 
           <div class="control-group">
-            <span class="control-label">Важность</span>
+            <span class="control-label">{t('Важность')}</span>
             <div class="segmented">
               {(Object.keys(IMPORTANCE_META) as ShootImportance[]).map((imp) => (
                 <button
@@ -584,7 +609,7 @@ export function ShootDetailsPanel({
                       <Icon name="star" /> VIP
                     </>
                   ) : (
-                    IMPORTANCE_META[imp].label
+                    t(IMPORTANCE_META[imp].label)
                   )}
                 </button>
               ))}
@@ -603,7 +628,7 @@ export function ShootDetailsPanel({
               class="btn btn-sm btn-ghost"
               onClick={() => applyFormatChecklistToShoot(liveShoot.id, resolved.format!.id)}
             >
-              + Шаблон «{resolved.format.name}»
+              + {t('Шаблон')} «{tr(resolved.format.name)}»
             </button>
           )}
         </div>
@@ -617,7 +642,7 @@ export function ShootDetailsPanel({
                     checked={item.done}
                     onChange={() => handleToggleChecklist(item.id)}
                   />
-                  <span>{item.text}</span>
+                  <span>{tr(item.text)}</span>
                 </label>
               </li>
             ))}
@@ -628,7 +653,7 @@ export function ShootDetailsPanel({
             type="text"
             value={newCheckItem}
             onInput={(e) => setNewCheckItem((e.target as HTMLInputElement).value)}
-            placeholder="Добавить пункт чек-листа…"
+            placeholder={t('Добавить пункт чек-листа…')}
           />
           <button type="submit" class="btn btn-sm btn-secondary">
             ＋
@@ -642,7 +667,7 @@ export function ShootDetailsPanel({
       <div class="details-block">
         <div class="form-grid-2" style={{ marginBottom: '10px' }}>
           <div class="field-box">
-            <label for="det-deadline">Дедлайн монтажа (сдачи)</label>
+            <label for="det-deadline">{t('Дедлайн монтажа (сдачи)')}</label>
             <input
               id="det-deadline"
               type="date"
@@ -669,17 +694,17 @@ export function ShootDetailsPanel({
               updateShoot(liveShoot.id, { notes: val }, 'notes_updated');
             }
           }}
-          placeholder="Добавить заметку для команды…"
+          placeholder={t('Добавить заметку для команды…')}
         />
       </div>
 
       {/* Actions */}
       <div class="details-actions-grid">
         <button type="button" class="btn btn-sm btn-secondary" onClick={handleShareSummary}>
-          <Icon name="share" /> Поделиться
+          <Icon name="share" /> {t('Поделиться')}
         </button>
         <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportIcs}>
-          <Icon name="calendar" /> В календарь (.ics)
+          <Icon name="calendar" /> {t('В календарь (.ics)')}
         </button>
         {canEditShoots && (
           <>
@@ -689,47 +714,47 @@ export function ShootDetailsPanel({
               onClick={async () => {
                 const copy = await duplicateShoot(liveShoot);
                 onSelectShoot(copy);
-                flashToast('Создан черновик-копия');
+                flashToast(t('Создан черновик-копия'));
               }}
             >
-              ⧉ Дублировать
+              ⧉ {t('Дублировать')}
             </button>
             <button type="button" class="btn btn-sm btn-secondary" onClick={() => openEdit()}>
-              <Icon name="edit" /> Редактировать
+              <Icon name="edit" /> {t('Редактировать')}
             </button>
             <button
               type="button"
               class="btn btn-sm btn-secondary"
               onClick={() => setEditState({ mode: 'reschedule' })}
             >
-              <Icon name="clock" /> Перенести
+              <Icon name="clock" /> {t('Перенести')}
             </button>
             {liveShoot.status !== 'cancelled' && (
               <button
                 type="button"
                 class="btn btn-sm btn-danger-ghost"
                 onClick={async () => {
-                  const reason = window.prompt('Отменить съёмку? Группа получит уведомление.\nПричина (необязательно):', '');
+                  const reason = window.prompt(t('Отменить съёмку? Группа получит уведомление.\nПричина (необязательно):'), '');
                   if (reason === null) return;
                   await updateShoot(liveShoot.id, { status: 'cancelled' }, 'cancelled', {
                     reason: reason.trim() || undefined,
                   });
-                  flashToast('Съёмка отменена');
+                  flashToast(t('Съёмка отменена'));
                 }}
               >
-                Отменить
+                {t('Отменить')}
               </button>
             )}
             <button
               type="button"
               class="btn btn-sm btn-danger-ghost"
               onClick={async () => {
-                if (!window.confirm(`Удалить «${liveShoot.topic}»? Её можно будет восстановить из корзины в течение 30 дней.`)) return;
+                if (!window.confirm(t('Удалить «{topic}»? Её можно будет восстановить из корзины в течение 30 дней.', { topic: liveShoot.topic }))) return;
                 await deleteShoot(liveShoot.id);
                 onClose();
               }}
             >
-              Удалить
+              {t('Удалить')}
             </button>
           </>
         )}
@@ -739,10 +764,10 @@ export function ShootDetailsPanel({
       <div class="details-footer-links">
         {liveShoot.raw_text && (
           <button type="button" class="btn btn-sm btn-ghost" onClick={() => setShowRaw((v) => !v)}>
-            {showRaw ? 'Скрыть оригинал' : 'Оригинал саммари'}
+            {t(showRaw ? 'Скрыть оригинал' : 'Оригинал саммари')}
           </button>
         )}
-        <span class="meta-muted">Статус: {status.label}</span>
+        <span class="meta-muted">{t('Статус')}: {statusLabel(liveShoot.status, lang)}</span>
       </div>
 
       {showRaw && liveShoot.raw_text && (
@@ -751,29 +776,23 @@ export function ShootDetailsPanel({
 
       {history.length > 0 && (
         <details class="history-details">
-          <summary>История изменений ({history.length})</summary>
+          <summary>{t('История изменений')} ({history.length})</summary>
           <ul class="history-list">
             {history.slice(0, 20).map((h) => {
               const lines = describeShootChanges(h.changes ?? {}, data);
               const reason = typeof h.changes?._reason === 'string' ? h.changes._reason : '';
               return (
                 <li key={h.id}>
-                  <strong>{h.changed_by_name}</strong> · {formatHistoryAction(h.action)} ·{' '}
+                  <strong>{h.changed_by_name}</strong> · {t(formatHistoryAction(h.action))} ·{' '}
                   <span class="meta-muted">
-                    {new Date(h.created_at).toLocaleString('ru-RU', {
-                      timeZone: 'Asia/Dushanbe',
-                      day: '2-digit',
-                      month: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatShortDateTime(h.created_at, lang)}
                   </span>
                   {(lines.length > 0 || reason) && (
                     <ul class="history-changes">
                       {lines.map((l) => (
-                        <li key={l}>{l}</li>
+                        <li key={l}>{translateChangeLine(lang, l)}</li>
                       ))}
-                      {reason && <li>Причина: {reason}</li>}
+                      {reason && <li>{t('Причина')}: {reason}</li>}
                     </ul>
                   )}
                 </li>
@@ -810,8 +829,8 @@ export function ShootDetailsPanel({
       <Dialog
         open={Boolean(shoot)}
         onClose={onClose}
-        title={liveShoot.topic}
-        subtitle={[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
+        title={tr(liveShoot.topic)}
+        subtitle={[resolved.format?.name ? tr(resolved.format.name) : '', resolved.client?.name].filter(Boolean).join(' · ')}
       >
         {body}
       </Dialog>
@@ -866,14 +885,14 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
       await updateShoot(shoot.id, { attachments: [...attachments, ...uploaded] }, 'attachments_added');
       setFiles([]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось загрузить файлы');
+      setError(e instanceof Error ? e.message : t('Не удалось загрузить файлы'));
     } finally {
       setBusy(false);
     }
   };
 
   const handleRemove = async (att: AttachmentLink) => {
-    if (!window.confirm(`Удалить файл «${att.label}»?`)) return;
+    if (!window.confirm(t('Удалить файл «{name}»?', { name: att.label }))) return;
     await updateShoot(
       shoot.id,
       { attachments: attachments.filter((a) => (a.id || a.label) !== (att.id || att.label)) },
@@ -885,7 +904,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
   return (
     <div class="details-block">
       <h3 class="entity-section-title">{t('Материалы от заказчика')}</h3>
-      {attachments.length === 0 && <p class="meta-muted">Пресс-релизы, инфо и другие файлы пока не прикреплены.</p>}
+      {attachments.length === 0 && <p class="meta-muted">{t('Пресс-релизы, инфо и другие файлы пока не прикреплены.')}</p>}
       <AttachmentList attachments={attachments} onRemove={canEdit ? handleRemove : undefined} />
       {canEdit && (
         <>
@@ -898,7 +917,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
           />
           {files.length > 0 && (
             <button type="button" class="btn btn-sm btn-primary" disabled={busy} onClick={handleUpload}>
-              {busy ? 'Загружаем…' : `Загрузить (${files.length})`}
+              {busy ? t('Загружаем…') : t('Загрузить ({n})', { n: files.length })}
             </button>
           )}
           {error && <p class="form-error"><Icon name="warning" /> {error}</p>}
@@ -911,7 +930,7 @@ function ShootAttachmentsBlock({ shoot, canEdit }: { shoot: Shoot; canEdit: bool
 /** Кто из группы подтвердил, что получил задание (видно всем; админу — для контроля). */
 export function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
   const { data } = useApp();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const ids = Array.from(new Set([...(shoot.operator_ids ?? []), ...shoot.host_ids]));
   if (ids.length === 0 || shoot.status === 'draft') return null;
   const acks = shoot.acknowledgements ?? {};
@@ -923,15 +942,7 @@ export function AcknowledgementsBlock({ shoot }: { shoot: Shoot }) {
           const person = data.people.find((p) => p.id === id);
           if (!person) return null;
           const at = acks[id];
-          const time = at
-            ? new Intl.DateTimeFormat('ru-RU', {
-                timeZone: 'Asia/Dushanbe',
-                day: 'numeric',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              }).format(new Date(at))
-            : '';
+          const time = at ? formatShortDateTime(at, lang) : '';
           return (
             <span key={id} class={`ack-chip ${at ? 'is-done' : ''}`}>
               <PersonAvatar person={person} size={22} />

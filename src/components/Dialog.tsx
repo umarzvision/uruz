@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useId, useRef } from 'preact/hooks';
 import { Icon } from './Icons';
+import { useI18n } from '../lib/i18n';
 
 interface DialogProps {
   open: boolean;
@@ -34,6 +35,7 @@ function supportsTopLayerExit(): boolean {
 export function Dialog({ open, onClose, title, subtitle, variant = 'modal', children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const { t } = useI18n();
 
   const closeAnimated = useCallback(async () => {
     const dialog = ref.current;
@@ -118,7 +120,7 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
             type="button"
             class="icon-btn"
             onClick={closeAnimated}
-            aria-label="Закрыть"
+            aria-label={t('Закрыть')}
           >
             <Icon name="close" />
           </button>

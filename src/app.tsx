@@ -104,7 +104,7 @@ function AppShell() {
     return (
       <main class="loading-screen">
         <BrandMark size={56} />
-        <p class="meta-muted">Загрузка uRuz…</p>
+        <p class="meta-muted">{t('Загрузка uRuz…')}</p>
       </main>
     );
   }
@@ -189,26 +189,26 @@ function AppShell() {
           {activeViewMode !== 'admin' && <span class="status-banner">{t(VIEW_LABELS[activeViewMode])}</span>}
 
           {!isOnline && (
-            <span class="status-banner is-offline" title="Работает локальный кэш">
-              Офлайн
+            <span class="status-banner is-offline" title={t('Работает без интернета, данные сохранены на устройстве')}>
+              {t('Офлайн')}
             </span>
           )}
           {isOnline && pendingSyncCount > 0 && (
             <span class="status-banner is-syncing">
-              Синхр. ({pendingSyncCount})
+              {t('Синхр. ({n})', { n: pendingSyncCount })}
             </span>
           )}
           {isOnline && isSyncing && pendingSyncCount === 0 && (
-            <span class="status-banner is-syncing">Обновление…</span>
+            <span class="status-banner is-syncing">{t('Обновление…')}</span>
           )}
           {syncError && (
             <button
               type="button"
               class="status-banner is-offline status-banner--btn"
               onClick={clearSyncError}
-              title={`${syncError} Нажмите, чтобы скрыть.`}
+              title={`${syncError} ${t('Нажмите, чтобы скрыть.')}`}
             >
-              <Icon name="warning" /> Не сохранено
+              <Icon name="warning" /> {t('Не сохранено')}
             </button>
           )}
         </div>
@@ -231,8 +231,8 @@ function AppShell() {
               type="button"
               class={`icon-btn mobile-only ${mobileTab === 'calendar' ? 'is-active' : ''}`}
               onClick={() => setMobileTab((t) => (t === 'home' ? 'calendar' : 'home'))}
-              aria-label={mobileTab === 'calendar' ? 'На главный экран' : 'Открыть календарь'}
-              title="Календарь"
+              aria-label={t(mobileTab === 'calendar' ? 'На главный экран' : 'Открыть календарь')}
+              title={t('Календарь')}
             >
               <Icon name={mobileTab === 'calendar' ? 'home' : 'date'} />
             </button>
@@ -242,8 +242,8 @@ function AppShell() {
             type="button"
             class="icon-btn"
             onClick={() => setMoreState({ open: true, tab: 'settings' })}
-            aria-label="Настройки"
-            title="Настройки"
+            aria-label={t('Настройки')}
+            title={t('Настройки')}
           >
             •••
           </button>
@@ -300,7 +300,7 @@ function AppShell() {
                     class="btn btn-sm btn-ghost"
                     onClick={() => setDesktopRightMode('calendar')}
                   >
-                    ← Календарь
+                    ← {t('Календарь')}
                   </button>
                 </div>
                 <ShootDetailsPanel

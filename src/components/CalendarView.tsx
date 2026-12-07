@@ -3,7 +3,6 @@ import { IMPORTANCE_META, PRIORITY_META, type Shoot } from '../types/domain';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
 import {
-  formatMonthTitle,
   formatRussianDate,
   getDushanbeParts,
   getMonthMatrix,
@@ -11,6 +10,8 @@ import {
 import { Dialog } from './Dialog';
 import { Icon } from './Icons';
 import { ShootRowCrew } from './ShootRowCrew';
+import { formatFullDate, monthTitle, statusLabel, useI18n, weekdayHeaders } from '../lib/i18n';
+import { useContentTranslation } from '../lib/contentTranslation';
 
 interface CalendarViewProps {
   selectedDate: string | null;
@@ -19,15 +20,14 @@ interface CalendarViewProps {
   embedded?: boolean;
 }
 
-const WEEKDAY_HEADERS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-
 export function CalendarView({
   selectedDate,
   onSelectDate,
   onOpenShoot,
   embedded = false,
 }: CalendarViewProps) {
-  const { data, now } = useApp();
+  const { data, now, isDemoMode } = useApp();
+  const { lang, t } = useI18n();
   const todayParts = getDushanbeParts(now);
 
   const [cursor, setCursor] = useState<{ year: number; month: number }>(() => {
@@ -88,6 +88,13 @@ export function CalendarView({
 
   const activeDate = selectedDate ?? todayParts.dateStr;
   const dayShoots = shootsByDate.get(activeDate) ?? [];
+  // Тема и формат — на таджикский (через тот же перевод содержимого, что и в карточке)
+  const tr = useContentTranslation(
+    lang === 'tg' && !isDemoMode,
+    dayShoots.flatMap((s) => [s.topic, data.formats.find((f) => f.id === s.format_id)?.name ?? ''])
+  );
+  const dayTitle = (d: string) =>
+    lang === 'tg' ? formatFullDate(d, lang) : formatRussianDate(d, { withYear: true, withWeekday: true });
 
   const handleDayClick = (dateStr: string) => {
     triggerHaptic(6);
@@ -100,7 +107,11 @@ export function CalendarView({
   const renderDayList = (shoots: Shoot[], dateStr: string) => {
     if (shoots.length === 0) {
       return (
-        <p class="muted-empty">На {formatRussianDate(dateStr, { withYear: true })} съёмок нет.</p>
+        <p class="muted-empty">
+          {lang === 'tg'
+            ? t('На {date} съёмок нет.', { date: formatFullDate(dateStr, lang) })
+            : `На ${formatRussianDate(dateStr, { withYear: true })} съёмок нет.`}
+        </p>
       );
     }
     return (
@@ -125,13 +136,13 @@ export function CalendarView({
                 <span
                   class="status-dot"
                   style={{ backgroundColor: status.color }}
-                  title={status.label}
+                  title={statusLabel(shoot.status, lang)}
                 />
               </div>
               <div class="shoot-row-main">
-                {resolved.format?.name && <div class="shoot-row-format">{resolved.format.name}</div>}
+                {resolved.format?.name && <div class="shoot-row-format">{tr(resolved.format.name)}</div>}
                 <div class="shoot-row-top">
-                  <span class="shoot-row-title">{shoot.topic}</span>
+                  <span class="shoot-row-title">{tr(shoot.topic)}</span>
                   {imp.star && <span class="vip-star"><Icon name="star" /></span>}
                   {shoot.priority === 'high' && (
                     <span class="matrix-dot" style={{ backgroundColor: prio.color }} />
@@ -150,7 +161,7 @@ export function CalendarView({
   return (
     <section
       class={`calendar-section ${embedded ? 'calendar-section--embedded' : ''}`}
-      aria-label="Календарь съёмок"
+      aria-label={t('Календарь съёмок')}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -165,16 +176,16 @@ export function CalendarView({
       }}
     >
       <div class="calendar-header">
-        <h2 class="calendar-title">{formatMonthTitle(effectiveYear, effectiveMonth)}</h2>
+        <h2 class="calendar-title">{monthTitle(effectiveYear, effectiveMonth, lang)}</h2>
         <div class="calendar-nav">
           <button type="button" class="btn btn-sm btn-ghost" onClick={jumpToday}>
-            Сегодня
+            {t('Сегодня')}
           </button>
           <button
             type="button"
             class="icon-btn"
             onClick={() => shiftMonth(-1)}
-            aria-label="Предыдущий месяц"
+            aria-label={t('Предыдущий месяц')}
           >
             ‹
           </button>
@@ -182,7 +193,7 @@ export function CalendarView({
             type="button"
             class="icon-btn"
             onClick={() => shiftMonth(1)}
-            aria-label="Следующий месяц"
+            aria-label={t('Следующий месяц')}
           >
             ›
           </button>
@@ -190,7 +201,7 @@ export function CalendarView({
       </div>
 
       <div class="calendar-weekdays" aria-hidden="true">
-        {WEEKDAY_HEADERS.map((wd) => (
+        {weekdayHeaders(lang).map((wd) => (
           <div key={wd} class="calendar-weekday">
             {wd}
           </div>
@@ -235,7 +246,7 @@ export function CalendarView({
       {embedded && (
         <div class="calendar-embedded-list">
           <h3 class="embedded-day-title">
-            {formatRussianDate(activeDate, { withYear: true, withWeekday: true })}
+            {dayTitle(activeDate)}
           </h3>
           {renderDayList(dayShoots, activeDate)}
         </div>
@@ -245,9 +256,9 @@ export function CalendarView({
         <Dialog
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title={formatRussianDate(activeDate, { withYear: true, withWeekday: true })}
+          title={dayTitle(activeDate)}
           subtitle={
-            dayShoots.length > 0 ? `Съёмок: ${dayShoots.length}` : undefined
+            dayShoots.length > 0 ? t('Съёмок: {n}', { n: dayShoots.length }) : undefined
           }
           variant="sheet"
         >

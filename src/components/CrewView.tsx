@@ -3,7 +3,7 @@ import type { PersonEntity, Shoot } from '../types/domain';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
 import { getActualShoots } from '../lib/upcoming';
-import { formatDayDate, useI18n } from '../lib/i18n';
+import { formatDayDate, translateNotification, useI18n } from '../lib/i18n';
 import { useContentTranslation } from '../lib/contentTranslation';
 import { TaskCard } from './TaskCard';
 import { Icon } from './Icons';
@@ -47,11 +47,12 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
     const r = resolveShootEntities(s, data);
     return [s.topic, r.format?.name ?? '', r.contact?.role ?? '', s.landmark];
   });
-  const tr = useContentTranslation(lang === 'tg' && !isDemoMode, textsToTranslate);
-
   const myAlerts = notifications.filter(
     (n) => !n.read_at && currentProfile?.id && n.user_id === currentProfile.id
   );
+  // Темы из уведомлений тоже переводим
+  const alertTopics = myAlerts.flatMap((n) => [...(n.body ?? '').matchAll(/«([^»]+)»/g)].map((m) => m[1]));
+  const tr = useContentTranslation(lang === 'tg' && !isDemoMode, [...textsToTranslate, ...alertTopics]);
 
   const bindCandidates = useMemo(() => {
     const fits = (p: PersonEntity) => (kind === 'operator' ? p.is_operator : p.is_host);
@@ -81,17 +82,20 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
 
   return (
     <section class="crew-view" aria-label={t(kind === 'operator' ? 'Мои смены' : 'Мои задачи')}>
-      {myAlerts.map((n) => (
+      {myAlerts.map((n) => {
+        const shown = translateNotification(lang, n.title, n.body ?? '', tr);
+        return (
         <div key={n.id} class="ad-notif-banner" role="status">
           <div>
-            <strong><Icon name="bell" /> {n.title}</strong>
-            {n.body && <div class="ad-notif-body">{n.body}</div>}
+            <strong><Icon name="bell" /> {shown.title}</strong>
+            {shown.body && <div class="ad-notif-body">{shown.body}</div>}
           </div>
           <button type="button" class="btn btn-sm btn-secondary" onClick={() => markNotificationRead(n.id)}>
             {t('Ок')}
           </button>
         </div>
-      ))}
+        );
+      })}
 
       <div class="segmented">
         <button
@@ -124,7 +128,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
             <option value="">{t('Выбрать имя…')}</option>
             {bindCandidates.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.full_name} ({p.role_label})
+                {p.full_name} ({tr(p.role_label)})
               </option>
             ))}
           </select>

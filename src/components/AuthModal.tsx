@@ -63,7 +63,7 @@ export function AuthScreen() {
           </div>
         </div>
 
-        <div class="segmented" role="tablist" aria-label="Способ входа">
+        <div class="segmented" role="tablist" aria-label={t('Способ входа')}>
           <button
             type="button"
             role="tab"
@@ -128,7 +128,7 @@ export function AuthScreen() {
                   type="button"
                   class="btn btn-sm btn-ghost"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                  aria-label={t(showPassword ? 'Скрыть пароль' : 'Показать пароль')}
                 >
                   {showPassword ? t('Скрыть') : t('Показать')}
                 </button>
@@ -139,7 +139,7 @@ export function AuthScreen() {
           {error && <p class="form-error" role="alert"><Icon name="warning" /> {error}</p>}
           {magicSent && (
             <p class="form-success" role="status">
-              <Icon name="check" /> Ссылка для входа отправлена на {email}. Откройте письмо на этом устройстве.
+              <Icon name="check" /> {t('Ссылка для входа отправлена на {email}. Откройте письмо на этом устройстве.', { email })}
             </p>
           )}
 

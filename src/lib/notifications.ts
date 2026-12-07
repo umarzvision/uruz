@@ -1,6 +1,7 @@
 import type { Profile, PushPreferences, Shoot } from '../types/domain';
 import { getSupabaseClient } from './supabase';
 import { dushanbeToEpochMs } from './time';
+import { getStoredLang, translate } from './i18n';
 
 const PUSH_PREF_KEY = 'anjom_push_prefs_v1';
 const SENT_REMINDERS_KEY = 'anjom_sent_reminders_v1';
@@ -129,9 +130,10 @@ export async function showImmediateNotification(title: string, body: string): Pr
 }
 
 export async function sendTestNotification(): Promise<void> {
+  const lang = getStoredLang();
   await showImmediateNotification(
-    'uRuz — напоминание работает',
-    'Вы будете получать уведомления о предстоящих съёмках и заявках.'
+    translate(lang, 'uRuz — напоминание работает'),
+    translate(lang, 'Вы будете получать уведомления о предстоящих съёмках и заявках.')
   );
 }
 
@@ -177,9 +179,13 @@ export function checkAndFireLocalReminders(
         if (!sentSet[key]) {
           sentSet[key] = nowMs;
           changed = true;
-          const label =
-            offset >= 1440 ? 'завтра' : offset >= 60 ? `через ${Math.round(offset / 60)} ч` : `через ${offset} мин`;
-          const title = `Съёмка ${label}: ${s.topic}`;
+          const lang = getStoredLang();
+          const title =
+            offset >= 1440
+              ? translate(lang, 'Съёмка завтра: {topic}', { topic: s.topic })
+              : offset >= 60
+                ? translate(lang, 'Съёмка через {n} ч: {topic}', { n: Math.round(offset / 60), topic: s.topic })
+                : translate(lang, 'Съёмка через {n} мин: {topic}', { n: offset, topic: s.topic });
           const body = [s.time_start, s.address].filter(Boolean).join(' · ');
           if ('serviceWorker' in navigator) {
             navigator.serviceWorker.ready

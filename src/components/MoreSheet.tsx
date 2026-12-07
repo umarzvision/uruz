@@ -31,6 +31,7 @@ import type { InsightsTab } from './InsightsModal';
 import { AddMemberCard, ChangePasswordCard, MemberAccessActions, MissingPersonFix, useTeamAccounts } from './TeamAccess';
 import { displayLogin } from '../lib/teamAdmin';
 import { PersonPhotoEditor } from './PersonAvatar';
+import { ShootRowCrew } from './ShootRowCrew';
 import { Icon } from './Icons';
 
 interface MoreSheetProps {
@@ -386,9 +387,9 @@ export function MoreSheet({
                         {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
                       </div>
                       <div class="shoot-row-sub">
-                        {formatRussianDate(s.date, { withYear: false })} ·{' '}
-                        {[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
+                        {[formatRussianDate(s.date, { withYear: false }), resolved.format?.name].filter(Boolean).join(' · ')}
                       </div>
+                      <ShootRowCrew resolved={resolved} />
                     </div>
                     <span class="shoot-row-chevron" aria-hidden="true">›</span>
                   </button>

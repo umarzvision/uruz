@@ -8,6 +8,7 @@ import { Dialog } from './Dialog';
 import type { EntityTarget } from './EntityDrawer';
 
 import type { InsightsTab } from './InsightsModal';
+import { ShootRowCrew } from './ShootRowCrew';
 import { Icon, type IconName } from './Icons';
 
 interface CommandPaletteProps {
@@ -296,9 +297,9 @@ export function CommandPalette({
                         {hasConflict && <span title="Конфликт расписания"><Icon name="warning" /></span>}
                       </div>
                       <div class="shoot-row-sub">
-                        {formatRussianDate(s.date, { withYear: false })} ·{' '}
-                        {[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
+                        {[formatRussianDate(s.date, { withYear: false }), resolved.format?.name].filter(Boolean).join(' · ')}
                       </div>
+                      <ShootRowCrew resolved={resolved} />
                     </div>
                     <span class="shoot-row-chevron" aria-hidden="true">›</span>
                   </button>

@@ -10,6 +10,7 @@ import {
 } from '../lib/time';
 import { Dialog } from './Dialog';
 import { Icon } from './Icons';
+import { ShootRowCrew } from './ShootRowCrew';
 
 interface CalendarViewProps {
   selectedDate: string | null;
@@ -128,6 +129,7 @@ export function CalendarView({
                 />
               </div>
               <div class="shoot-row-main">
+                {resolved.format?.name && <div class="shoot-row-format">{resolved.format.name}</div>}
                 <div class="shoot-row-top">
                   <span class="shoot-row-title">{shoot.topic}</span>
                   {imp.star && <span class="vip-star"><Icon name="star" /></span>}
@@ -135,9 +137,7 @@ export function CalendarView({
                     <span class="matrix-dot" style={{ backgroundColor: prio.color }} />
                   )}
                 </div>
-                <div class="shoot-row-sub">
-                  {[resolved.format?.name, resolved.client?.name].filter(Boolean).join(' · ')}
-                </div>
+                <ShootRowCrew resolved={resolved} />
               </div>
               <span class="shoot-row-chevron" aria-hidden="true">›</span>
             </button>

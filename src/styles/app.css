@@ -779,6 +779,50 @@ a {
 .shoot-row-sub {
   font-size: 0.82rem;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Формат — маленькой оранжевой строкой над темой, как «ЭФИР» на большой карточке */
+.shoot-row-format {
+  font-size: 0.68rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 1px;
+}
+
+/* Оператор и автор: только имена, линейные иконки камеры и микрофона */
+.shoot-row-crew {
+  display: flex;
+  gap: 12px;
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.shoot-row-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shoot-row-person > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shoot-row-person .a-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
 }
 
 .shoot-row-chevron {

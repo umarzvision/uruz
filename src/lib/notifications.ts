@@ -1,5 +1,5 @@
 import type { Profile, PushPreferences, Shoot } from '../types/domain';
-import { getSupabaseClient } from './supabase';
+import { getSupabaseClient, getSupabaseConfig } from './supabase';
 import { dushanbeToEpochMs } from './time';
 import { getStoredLang, translate } from './i18n';
 
@@ -73,51 +73,92 @@ export async function enableNotificationsAndSync(
     };
   }
 
-  let pushRegistered = false;
-  const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
-  const supabase = getSupabaseClient();
-
-  if ('serviceWorker' in navigator && vapidPublicKey && supabase && userId) {
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      if ('pushManager' in reg) {
-        const sub =
-          (await reg.pushManager.getSubscription()) ??
-          (await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
-          }));
-        const json = sub.toJSON();
-        await supabase.from('push_subscriptions').upsert({
-          user_id: userId,
-          endpoint: sub.endpoint,
-          p256dh: json.keys?.p256dh ?? '',
-          auth: json.keys?.auth ?? '',
-          remind_offsets: prefs.offsets,
-          only_my_shoots: prefs.onlyMyShoots,
-          enabled: prefs.enabled,
-        });
-        pushRegistered = true;
-      }
-    } catch {
-      // Fallback to local notifications if VAPID push unavailable
-    }
-  }
-
+  const pushRegistered = userId ? await syncPushSubscription(prefs) : false;
   return {
     granted: true,
     pushRegistered,
     message: pushRegistered
-      ? 'Web Push и локальные напоминания включены!'
-      : 'Локальные напоминания включены (для фонового Web Push на сервере добавьте VITE_VAPID_PUBLIC_KEY).',
+      ? 'Уведомления включены. Они придут, даже если uRuz закрыт.'
+      : 'Уведомления пока работают только при открытом uRuz. Проверьте интернет и включите ещё раз.',
   };
 }
 
-export async function showImmediateNotification(title: string, body: string): Promise<void> {
+async function fetchVapidPublicKey(): Promise<string> {
+  const { url } = getSupabaseConfig();
+  const res = await fetch(`${url.replace(/\/$/, '')}/functions/v1/send-push`);
+  if (!res.ok) throw new Error(`push key: ${res.status}`);
+  return ((await res.json()) as { publicKey: string }).publicKey;
+}
+
+async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  // ready не завершается никогда, если Service Worker не установлен (например, в dev)
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((r) => setTimeout(() => r(null), 10_000)),
+  ]);
+}
+
+function sameKey(current: ArrayBuffer | null, expected: Uint8Array): boolean {
+  if (!current) return false;
+  const a = new Uint8Array(current);
+  return a.length === expected.length && a.every((v, i) => v === expected[i]);
+}
+
+/**
+ * Подписывает это устройство на push и сохраняет подписку на сервере. Вызывается и при каждом запуске:
+ * браузер может сменить адрес подписки, а на общем телефоне может войти другой сотрудник.
+ */
+export async function syncPushSubscription(prefs: PushPreferences): Promise<boolean> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !isPushSupported() || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await getRegistration();
+    if (!reg || !('pushManager' in reg)) return false;
+    const key = urlBase64ToUint8Array(await fetchVapidPublicKey());
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub.options.applicationServerKey, key)) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
+    const json = sub.toJSON();
+    const { error } = await supabase.rpc('register_push_subscription', {
+      p_endpoint: sub.endpoint,
+      p_p256dh: json.keys?.p256dh ?? '',
+      p_auth: json.keys?.auth ?? '',
+      p_offsets: prefs.offsets,
+      p_only_my_shoots: prefs.onlyMyShoots,
+      p_lang: getStoredLang(),
+    });
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.warn('uRuz push:', err);
+    return false;
+  }
+}
+
+/** Отключает push на этом устройстве: при выключении напоминаний и перед выходом из аккаунта. */
+export async function removePushSubscription(): Promise<void> {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (!sub) return;
+    await getSupabaseClient()?.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe(); // даже если сервер недоступен, старый адрес перестанет принимать push
+  } catch {
+    // ignore
+  }
+}
+
+export async function showImmediateNotification(title: string, body: string, tag?: string): Promise<void> {
   if (!isPushSupported() || Notification.permission !== 'granted') return;
   const options: NotificationOptions = {
     body,
     icon: `${import.meta.env.BASE_URL}icon-192.png`,
+    ...(tag ? { tag } : {}), // тот же tag у серверного push: двойного уведомления не будет
   };
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.ready.catch(() => null);
@@ -189,7 +230,7 @@ export function checkAndFireLocalReminders(
           const body = [s.time_start, s.address].filter(Boolean).join(' · ');
           if ('serviceWorker' in navigator) {
             navigator.serviceWorker.ready
-              .then((reg) => reg.showNotification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png` }))
+              .then((reg) => reg.showNotification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: `reminder-${key}` }))
               .catch(() => new Notification(title, { body }));
           } else {
             new Notification(title, { body });

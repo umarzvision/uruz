@@ -7,6 +7,7 @@ import { formatDayDate, translateNotification, useI18n } from '../lib/i18n';
 import { useContentTranslation } from '../lib/contentTranslation';
 import { TaskCard } from './TaskCard';
 import { Icon } from './Icons';
+import { enableNotificationsAndSync } from '../lib/notifications';
 
 export type CrewKind = 'operator' | 'author';
 
@@ -26,6 +27,8 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
     notifications,
     markNotificationRead,
     isDemoMode,
+    pushPrefs,
+    setPushPrefs,
   } = useApp();
   const { lang, t } = useI18n();
   const myPersonId = currentProfile?.person_id ?? null;
@@ -80,8 +83,30 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
     await acknowledgeShoot(shoot.id);
   };
 
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMsg, setPushMsg] = useState('');
+  const pushOn =
+    pushPrefs.enabled && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
+  const handleEnablePush = async () => {
+    setPushBusy(true);
+    // Оператору и автору — напоминания только о своих съёмках
+    const next = { ...pushPrefs, enabled: true, onlyMyShoots: true };
+    const res = await enableNotificationsAndSync(next, currentProfile?.id);
+    setPushMsg(t(res.message));
+    if (res.granted) setPushPrefs(next);
+    setPushBusy(false);
+  };
+
   return (
     <section class="crew-view" aria-label={t(kind === 'operator' ? 'Мои смены' : 'Мои задачи')}>
+      {!pushOn && !isDemoMode && (
+        <button type="button" class="btn btn-secondary crew-push" disabled={pushBusy} onClick={handleEnablePush}>
+          <Icon name="bell" /> {t(pushBusy ? 'Включаем…' : 'Включить уведомления')}
+        </button>
+      )}
+      {pushMsg && <p class="inline-warn" role="status">{pushMsg}</p>}
+
       {myAlerts.map((n) => {
         const shown = translateNotification(lang, n.title, n.body ?? '', tr);
         return (

@@ -1,3 +1,7 @@
+import {
+  MONTHS,
+  translateNotificationText,
+} from '../../supabase/functions/send-push/text';
 import { createContext } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useContext, useEffect, useMemo, useState } from 'preact/hooks';
@@ -356,15 +360,14 @@ const TG: Record<string, string> = {
   'Уведомления не поддерживаются в этом браузере. На iPhone установите приложение на экран «Домой» (iOS 16.4+).':
     'Ин браузер огоҳиномаро дастгирӣ намекунад. Дар iPhone барномаро ба экрани «Home» гузоред (iOS 16.4+).',
   'Разрешение на уведомления отклонено в настройках браузера.': 'Иҷозати огоҳинома дар танзимоти браузер рад шудааст.',
-  'Web Push и локальные напоминания включены!': 'Web Push ва ёдраскуниҳо фаъол шуданд!',
-  'Локальные напоминания включены (для фонового Web Push на сервере добавьте VITE_VAPID_PUBLIC_KEY).':
-    'Ёдраскуниҳо фаъол шуданд (барои Web Push дар сервер VITE_VAPID_PUBLIC_KEY илова кунед).',
+  'Уведомления включены. Они придут, даже если uRuz закрыт.':
+    'Огоҳиномаҳо фаъол шуданд. Онҳо ҳатто ҳангоми пӯшида будани uRuz меоянд.',
+  'Уведомления пока работают только при открытом uRuz. Проверьте интернет и включите ещё раз.':
+    'Огоҳиномаҳо ҳоло танҳо ҳангоми кушода будани uRuz меоянд. Интернетро санҷед ва аз нав фаъол кунед.',
+  'Включить уведомления': 'Фаъол кардани огоҳиномаҳо',
+  'Включаем…': 'Фаъол мешавад…',
 };
 
-const MONTHS: Record<Lang, string[]> = {
-  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
-  tg: ['январ', 'феврал', 'март', 'апрел', 'май', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'],
-};
 
 /** Короткие дни недели, начиная с воскресенья (как Date.getUTCDay). */
 const WEEKDAYS: Record<Lang, string[]> = {
@@ -423,24 +426,6 @@ export function formatFullDate(dateStr: string | null, lang: Lang): string {
   return `${d} ${MONTHS[lang][m - 1]} ${y} (${WEEKDAYS[lang][weekday]})`;
 }
 
-const CHANGE_FIELDS_TG: Record<string, string> = {
-  Формат: 'Формат',
-  Заказчик: 'Фармоишгар',
-  Тема: 'Мавзӯъ',
-  Язык: 'Забон',
-  Дата: 'Сана',
-  Начало: 'Оғоз',
-  Окончание: 'Анҷом',
-  Адрес: 'Суроға',
-  Ориентир: 'Нишонӣ',
-  Контакт: 'Тамос',
-  Дедлайн: 'Мӯҳлат',
-  Статус: 'Ҳолат',
-  Приоритет: 'Афзалият',
-  Важность: 'Аҳамият',
-  Авторы: 'Муаллифон',
-  Операторы: 'Операторон',
-};
 
 /** Строка истории изменений «Поле: было → стало» на нужном языке. */
 export function translateChangeLine(lang: Lang, line: string): string {
@@ -471,40 +456,13 @@ export function formatShortDateTime(iso: string, lang: Lang): string {
   return `${get('day')} ${MONTHS.tg[month - 1]}, ${get('hour')}:${get('minute')}`;
 }
 
-/**
- * Уведомления хранятся в базе по-русски (отправитель не знает язык получателя),
- * поэтому заголовок и служебные слова переводятся при показе.
- */
 export function translateNotification(
   lang: Lang,
   title: string,
   body: string,
   tr: (text: string) => string = (x) => x
 ): { title: string; body: string } {
-  if (lang === 'ru') return { title, body };
-  const roleTg: Record<string, string> = { оператор: 'оператор', автор: 'муаллиф' };
-  let tTitle = title
-    .replace(/^Вас назначили: (оператор|автор)$/, (_, r: string) => `Шуморо ҳамчун ${roleTg[r]} таъин карданд`)
-    .replace(/^Новая заявка на съёмки$/, 'Дархости нав барои наворбардорӣ')
-    .replace(/^Заявка принята админом ✓$/, 'Админ дархостро қабул кард ✓')
-    .replace(/^Съёмка отменена$/, 'Наворбардорӣ бекор шуд')
-    .replace(/^Съёмка удалена$/, 'Наворбардорӣ нест карда шуд')
-    .replace(/^Съёмка перенесена, дата уточняется$/, 'Наворбардорӣ ба вақти дигар монд, сана аниқ мешавад')
-    .replace(/^Изменение в съёмке$/, 'Дар наворбардорӣ тағйирот');
-  tTitle = TG[tTitle] ?? tTitle;
-  const tBody = body
-    .replace(/«([^»]+)»/g, (_, topic: string) => `«${tr(topic)}»`)
-    .replace(/ в (\d{1,2}:\d{2})/g, ' соати $1')
-    .replace(/дата уточняется/g, 'сана аниқ мешавад')
-    .replace(/ добавлена в расписание\.$/, ' ба ҷадвал илова шуд.')
-    .replace(/Причина: /g, 'Сабаб: ')
-    .replace(
-      /(^| · )(Формат|Заказчик|Тема|Язык|Дата|Начало|Окончание|Адрес|Ориентир|Контакт|Дедлайн|Статус|Приоритет|Важность|Авторы|Операторы): /g,
-      (_, sep: string, f: string) => `${sep}${CHANGE_FIELDS_TG[f] ?? f}: `
-    )
-    .replace(/не указана/g, 'маълум нест')
-    .replace(new RegExp(`(\\d) (${MONTHS.ru.join('|')})`, 'g'), (_, d: string, m: string) => `${d} ${MONTHS.tg[MONTHS.ru.indexOf(m)]}`);
-  return { title: tTitle, body: tBody };
+  return translateNotificationText(lang, title, body, tr, TG);
 }
 
 /** «7 декабря (Пн)» / «7 декабр (Дш)» — дата числом, день недели в скобках. */
@@ -591,6 +549,7 @@ export function I18nProvider({ children }: { children: ComponentChildren }) {
         } catch {
           // ignore
         }
+        window.dispatchEvent(new Event('uruz:lang')); // язык push-уведомлений на сервере
       },
       t: (text, vars) => translate(lang, text, vars),
     }),

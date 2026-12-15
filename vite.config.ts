@@ -55,6 +55,7 @@ export default defineConfig({
         },
       },
       workbox: {
+        importScripts: ['push-sw.js'], // приём push при закрытом приложении
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: `${base}index.html`,
         // Ответы Supabase НЕ кэшируем в Service Worker: в них контакты и телефоны,

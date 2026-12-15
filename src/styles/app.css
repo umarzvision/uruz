@@ -3013,6 +3013,13 @@ textarea {
   font-weight: 700;
 }
 
+.crew-push {
+  min-height: 58px;
+  width: 100%;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
 .crew-ack.is-done {
   display: flex;
   align-items: center;

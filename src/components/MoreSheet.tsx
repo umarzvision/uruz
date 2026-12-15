@@ -15,7 +15,7 @@ import {
 } from '../types/domain';
 import { filterShoots } from '../lib/filters';
 import { MAP_PROVIDERS } from '../lib/maps';
-import { enableNotificationsAndSync, sendTestNotification } from '../lib/notifications';
+import { enableNotificationsAndSync, removePushSubscription, sendTestNotification } from '../lib/notifications';
 import {
   buildFullCalendarIcs,
   downloadTextFile,
@@ -133,6 +133,7 @@ export function MoreSheet({
         setPushPrefs({ ...next, enabled: false });
       }
     } else {
+      await removePushSubscription();
       setPushMsg(t('Напоминания отключены'));
     }
   };

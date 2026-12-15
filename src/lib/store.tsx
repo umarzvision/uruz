@@ -29,9 +29,12 @@ import { getSavedMapProvider, saveMapProvider } from './maps';
 import {
   checkAndFireLocalReminders,
   loadPushPreferences,
+  removePushSubscription,
   savePushPreferences,
   showImmediateNotification,
+  syncPushSubscription,
 } from './notifications';
+import { getStoredLang, translateNotification } from './i18n';
 import { normalizeTjPhone } from './phone';
 import {
   buildHistoryChanges,
@@ -493,7 +496,8 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
         const incoming = payload.new as AppNotification;
         if (incoming) {
           setNotifications((prev) => [incoming, ...prev.filter((n) => n.id !== incoming.id)]);
-          showImmediateNotification(incoming.title, incoming.body);
+          const shown = translateNotification(getStoredLang(), incoming.title, incoming.body ?? '');
+          showImmediateNotification(shown.title, shown.body, incoming.id);
         }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => {
@@ -533,6 +537,20 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
   useEffect(() => {
     checkAndFireLocalReminders(data.shoots, pushPrefs, currentProfile, now);
   }, [now, data.shoots, pushPrefs, currentProfile]);
+
+  // Фоновый push: обновляем подписку устройства при входе, запуске, смене настроек и языка
+  const profileId = session ? currentProfile?.id : undefined;
+  const profileRole = currentProfile?.role;
+  useEffect(() => {
+    if (!supabase || !profileId || !pushPrefs.enabled) return;
+    const timer = setTimeout(() => void syncPushSubscription(pushPrefs), 1500);
+    const onLang = () => void syncPushSubscription(pushPrefs);
+    window.addEventListener('uruz:lang', onLang);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('uruz:lang', onLang);
+    };
+  }, [supabase, profileId, profileRole, pushPrefs]);
 
   const enqueueAndSync = useCallback(
     async (items: SyncQueueItem[]) => {
@@ -1421,6 +1439,7 @@ export function AppProvider({ children }: { children: ComponentChildren }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    await removePushSubscription(); // чужие уведомления не должны приходить следующему пользователю
     await supabase.auth.signOut();
     setSession(null);
     // Не оставляем расписание и контакты на устройстве для следующего пользователя

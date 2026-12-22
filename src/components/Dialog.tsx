@@ -63,10 +63,12 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
     if (open && !dialog.open) {
       dialog.removeAttribute('data-closing');
       dialog.showModal();
+      // Иначе iPhone сразу обводит крестик синей рамкой
+      if (variant === 'card') dialog.focus();
     } else if (!open && dialog.open) {
       closeAnimated();
     }
-  }, [open, closeAnimated]);
+  }, [open, closeAnimated, variant]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -104,6 +106,7 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       class={`anjom-dialog ${variant === 'modal' ? '' : `anjom-dialog--${variant}`}`}
       aria-labelledby={titleId}
       onClose={onClose}

@@ -3795,6 +3795,10 @@ textarea {
 
 /* ===== Открытая съёмка у оператора и автора: та же карточка, что на главной ===== */
 /* На телефоне карточкой служит само окно, крестик — над ней */
+dialog.anjom-dialog--card {
+  outline: none;
+}
+
 dialog.anjom-dialog--card .dialog-surface {
   background: none;
   border: none;
@@ -3900,22 +3904,22 @@ dialog.anjom-dialog--card .crew-card {
   display: none;
 }
 
-.task-section-count {
+.task-more-count {
   margin-left: auto;
 }
 
-.task-section .checklist-ul {
+.task-more .checklist-ul {
   margin: 0;
   gap: 0;
 }
 
-.task-section .checklist-item {
+.task-more .checklist-item {
   min-height: 44px;
   gap: 12px;
   line-height: 1.2;
 }
 
-.task-section .checklist-item input {
+.task-more .checklist-item input {
   flex-shrink: 0;
   width: 22px;
   height: 22px;

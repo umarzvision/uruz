@@ -27,7 +27,7 @@ interface CrewShootPanelProps {
 
 /**
  * Открытая съёмка у оператора и автора — та же карточка, что на главной.
- * Ниже кнопки «Получил»: чек-лист, кто подтвердил, а всё редкое спрятано под «Подробнее».
+ * Ниже кнопки «Получил»: кто подтвердил, а чек-лист и всё редкое спрятаны под «Подробнее».
  */
 export function CrewShootPanel({
   shoot,
@@ -85,33 +85,6 @@ export function CrewShootPanel({
       <TaskCard shoot={live} kind={kind} tr={tr} onOpenPerson={(id) => onOpenEntity({ kind: 'person', id })}>
         <CrewAck shoot={live} />
 
-        {live.checklist.length > 0 && (
-          <div class="task-section">
-            <span class="bento-label">
-              <Icon name="clipboard" />
-              {t('Чек-лист')}
-              <span class="task-section-count">
-                {live.checklist.filter((c) => c.done).length}/{live.checklist.length}
-              </span>
-            </span>
-            <ul class="checklist-ul">
-              {live.checklist.map((item) => (
-                <li key={item.id}>
-                  <label class={`checklist-item ${item.done ? 'is-done' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      disabled={!mine}
-                      onChange={() => actions.toggleCheckItem(item.id)}
-                    />
-                    <span>{tr(item.text)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
         <div class="task-section">
           <AcknowledgementsBlock shoot={live} />
           {/* Обычную принятую съёмку не подписываем, об остальном (перенесена, в пути) говорим */}
@@ -131,7 +104,7 @@ export function CrewShootPanel({
   );
 }
 
-/** Редкое: переписка с контактом, примечание, свои пункты чек-листа, отправка, оригинал заявки, история. */
+/** Редкое: переписка с контактом, примечание, чек-лист, отправка, оригинал заявки, история. */
 function TaskMore({
   shoot,
   canEdit,
@@ -193,53 +166,81 @@ function TaskMore({
       )}
 
       {canEdit && (
-        <>
-          <div class="task-more-block">
-            <span class="bento-label">{t('Примечания')}</span>
-            <textarea
-              class="notes-textarea"
-              rows={3}
-              aria-label={t('Примечания')}
-              value={shoot.notes}
-              onBlur={(e) => actions.saveNotes((e.target as HTMLTextAreaElement).value)}
-              placeholder={t('Добавить заметку для команды…')}
-            />
-          </div>
+        <div class="task-more-block">
+          <span class="bento-label">{t('Примечания')}</span>
+          <textarea
+            class="notes-textarea"
+            rows={3}
+            aria-label={t('Примечания')}
+            value={shoot.notes}
+            onBlur={(e) => actions.saveNotes((e.target as HTMLTextAreaElement).value)}
+            placeholder={t('Добавить заметку для команды…')}
+          />
+        </div>
+      )}
 
-          <div class="task-more-block">
-            <span class="bento-label">{t('Чек-лист')}</span>
-            <form
-              class="inline-add-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setNewItem('');
-                actions.addCheckItem(newItem);
-              }}
-            >
-              <input
-                type="text"
-                aria-label={t('Добавить пункт чек-листа…')}
-                value={newItem}
-                onInput={(e) => setNewItem((e.target as HTMLInputElement).value)}
-                placeholder={t('Добавить пункт чек-листа…')}
-              />
-              <button type="submit" class="btn btn-sm btn-secondary" aria-label={t('Добавить пункт чек-листа…')}>
-                <Icon name="plus" />
-              </button>
-            </form>
-            {format && format.default_checklist.length > 0 && shoot.checklist.length === 0 && (
-              <div class="task-more-actions">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-secondary"
-                  onClick={() => applyFormatChecklistToShoot(shoot.id, format.id)}
-                >
-                  <Icon name="plus" /> {t('Шаблон')} «{tr(format.name)}»
-                </button>
-              </div>
+      {(canEdit || shoot.checklist.length > 0) && (
+        <div class="task-more-block">
+          <span class="bento-label">
+            {t('Чек-лист')}
+            {shoot.checklist.length > 0 && (
+              <span class="task-more-count">
+                {shoot.checklist.filter((c) => c.done).length}/{shoot.checklist.length}
+              </span>
             )}
-          </div>
-        </>
+          </span>
+          {shoot.checklist.length > 0 && (
+            <ul class="checklist-ul">
+              {shoot.checklist.map((item) => (
+                <li key={item.id}>
+                  <label class={`checklist-item ${item.done ? 'is-done' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      disabled={!canEdit}
+                      onChange={() => actions.toggleCheckItem(item.id)}
+                    />
+                    <span>{tr(item.text)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit && (
+            <>
+              <form
+                class="inline-add-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setNewItem('');
+                  actions.addCheckItem(newItem);
+                }}
+              >
+                <input
+                  type="text"
+                  aria-label={t('Добавить пункт чек-листа…')}
+                  value={newItem}
+                  onInput={(e) => setNewItem((e.target as HTMLInputElement).value)}
+                  placeholder={t('Добавить пункт чек-листа…')}
+                />
+                <button type="submit" class="btn btn-sm btn-secondary" aria-label={t('Добавить пункт чек-листа…')}>
+                  <Icon name="plus" />
+                </button>
+              </form>
+              {format && format.default_checklist.length > 0 && shoot.checklist.length === 0 && (
+                <div class="task-more-actions">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    onClick={() => applyFormatChecklistToShoot(shoot.id, format.id)}
+                  >
+                    <Icon name="plus" /> {t('Шаблон')} «{tr(format.name)}»
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       <div class="task-more-actions">

@@ -13,7 +13,8 @@ import { EntityDrawer, type EntityTarget } from './components/EntityDrawer';
 import { HomeView } from './components/HomeView';
 import { InsightsModal, type InsightsTab } from './components/InsightsModal';
 import { MoreSheet } from './components/MoreSheet';
-import { CrewView } from './components/CrewView';
+import { CrewShootPanel } from './components/CrewShootPanel';
+import { CrewView, type CrewKind } from './components/CrewView';
 import { ParseModal } from './components/ParseModal';
 import { ShootDetailsPanel } from './components/ShootDetailsModal';
 import { Icon } from './components/Icons';
@@ -121,6 +122,10 @@ function AppShell() {
     setActiveShoot(shoot);
     setDesktopRightMode('details');
   };
+
+  // Оператор и автор открывают съёмку той же карточкой, что на главной; админ — с инструментами управления
+  const crewKind: CrewKind | null =
+    activeViewMode === 'operator' || activeViewMode === 'author' ? activeViewMode : null;
 
   const handleJumpToDate = (dateStr: string) => {
     setSelectedDate(dateStr);
@@ -276,8 +281,8 @@ function AppShell() {
       {activeViewMode !== 'ad_manager' && (
         <main class="main-layout">
           <div class={`pane-left ${mobileTab === 'calendar' ? 'mobile-hidden' : ''}`}>
-            {activeViewMode === 'operator' || activeViewMode === 'author' ? (
-              <CrewView key={activeViewMode} kind={activeViewMode} onOpenShoot={handleOpenShoot} />
+            {crewKind ? (
+              <CrewView key={crewKind} kind={crewKind} onOpenShoot={handleOpenShoot} />
             ) : (
               <HomeView
                 onOpenShoot={handleOpenShoot}
@@ -292,7 +297,7 @@ function AppShell() {
           </div>
 
           <div class={`pane-right ${mobileTab === 'home' ? 'mobile-hidden' : ''}`}>
-            {desktopRightMode === 'details' && activeShoot ? (
+            {isDesktop && desktopRightMode === 'details' && activeShoot ? (
               <div class="desktop-details-shell">
                 <div class="desktop-details-nav">
                   <button
@@ -303,18 +308,28 @@ function AppShell() {
                     ← {t('Календарь')}
                   </button>
                 </div>
-                <ShootDetailsPanel
-                  shoot={activeShoot}
-                  embedded
-                  onClose={() => setDesktopRightMode('calendar')}
-                  onOpenEntity={setEntityTarget}
-                  onJumpToDate={handleJumpToDate}
-                  onSelectShoot={handleOpenShoot}
-                />
+                {crewKind ? (
+                  <CrewShootPanel
+                    shoot={activeShoot}
+                    kind={crewKind}
+                    embedded
+                    onClose={() => setDesktopRightMode('calendar')}
+                    onOpenEntity={setEntityTarget}
+                    onSelectShoot={handleOpenShoot}
+                  />
+                ) : (
+                  <ShootDetailsPanel
+                    shoot={activeShoot}
+                    embedded
+                    onClose={() => setDesktopRightMode('calendar')}
+                    onOpenEntity={setEntityTarget}
+                    onJumpToDate={handleJumpToDate}
+                    onSelectShoot={handleOpenShoot}
+                  />
+                )}
               </div>
             ) : (
               <CalendarView
-                key={selectedDate || 'cal'}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 onOpenShoot={handleOpenShoot}
@@ -329,15 +344,24 @@ function AppShell() {
 
       {activeViewMode !== 'ad_manager' && (
         <div class="mobile-only-dialog">
-          {!isDesktop && (
-            <ShootDetailsPanel
-              shoot={activeShoot}
-              onClose={() => setActiveShoot(null)}
-              onOpenEntity={setEntityTarget}
-              onJumpToDate={handleJumpToDate}
-              onSelectShoot={handleOpenShoot}
-            />
-          )}
+          {!isDesktop &&
+            (crewKind ? (
+              <CrewShootPanel
+                shoot={activeShoot}
+                kind={crewKind}
+                onClose={() => setActiveShoot(null)}
+                onOpenEntity={setEntityTarget}
+                onSelectShoot={handleOpenShoot}
+              />
+            ) : (
+              <ShootDetailsPanel
+                shoot={activeShoot}
+                onClose={() => setActiveShoot(null)}
+                onOpenEntity={setEntityTarget}
+                onJumpToDate={handleJumpToDate}
+                onSelectShoot={handleOpenShoot}
+              />
+            ))}
         </div>
       )}
 

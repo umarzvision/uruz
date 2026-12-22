@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseShootSummary } from '../src/lib/parser';
 import { createSeedData } from '../src/lib/storage';
 import { formatRussianDate, getDushanbeParts } from '../src/lib/time';
-import { getActualShoots } from '../src/lib/upcoming';
+import { getActualShoots, isActualShoot, isAssignedTo } from '../src/lib/upcoming';
 import { buildExampleSummary } from '../src/components/SummaryInput';
 import { validateAttachmentFiles } from '../src/lib/attachments';
 import type { Shoot } from '../src/types/domain';
@@ -27,6 +27,32 @@ describe('getActualShoots — ближайшие актуальные задач
       now
     );
     expect(list.map((s) => s.topic)).toEqual(['идёт', 'вечер', 'завтра']);
+  });
+});
+
+describe('Кнопка «Получил» в открытой съёмке', () => {
+  const now = new Date('2026-12-02T15:00:00+05:00');
+
+  it('нужна только на предстоящей принятой съёмке', () => {
+    const day = { date: '2026-12-03', time_start: '10:00', time_end: '' };
+    expect(isActualShoot(mk({ ...day, status: 'confirmed' }), now)).toBe(true);
+    expect(isActualShoot(mk({ ...day, status: 'postponed' }), now)).toBe(true);
+    expect(isActualShoot(mk({ ...day, status: 'cancelled' }), now)).toBe(false);
+    expect(isActualShoot(mk({ ...day, status: 'draft' }), now)).toBe(false);
+    expect(isActualShoot(mk({ status: 'postponed', date: null }), now)).toBe(false);
+    expect(isActualShoot(mk({ status: 'confirmed', date: '2026-12-01', time_start: '10:00' }), now)).toBe(false);
+  });
+
+  it('после полуночи вчерашняя съёмка уже не актуальна', () => {
+    const s = mk({ status: 'confirmed', date: '2026-12-02', time_start: '22:00', time_end: '23:59' });
+    expect(isActualShoot(s, new Date('2026-12-02T23:58:00+05:00'))).toBe(true);
+    expect(isActualShoot(s, new Date('2026-12-03T00:05:00+05:00'))).toBe(false);
+  });
+
+  it('своя съёмка — оператор, автор или участник группы', () => {
+    const s = mk({ operator_ids: ['op'], host_ids: ['au'], crew: [{ person_id: 'light', name: 'Свет', role: 'Свет' }] });
+    expect(['op', 'au', 'light'].map((id) => isAssignedTo(s, id))).toEqual([true, true, true]);
+    expect([isAssignedTo(s, 'other'), isAssignedTo(s, null)]).toEqual([false, false]);
   });
 });
 

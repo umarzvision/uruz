@@ -2,18 +2,22 @@ import type { ComponentChildren } from 'preact';
 import type { PersonEntity, Shoot } from '../types/domain';
 import { buildMapUrl } from '../lib/maps';
 import { buildTelHref } from '../lib/phone';
-import { resolveShootEntities } from '../lib/shootFormatters';
+import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { useApp } from '../lib/store';
-import { countdownLabel, formatDayDate, useI18n } from '../lib/i18n';
+import { isAttendStatus } from '../lib/upcoming';
+import { countdownLabel, formatDayDate, shootLanguageLabel, statusLabel, useI18n } from '../lib/i18n';
 import { AttachmentList } from './Attachments';
 import { PersonAvatar } from './PersonAvatar';
-import { CameraIcon, ClipIcon, MicIcon, PinIcon } from './Icons';
+import { CameraIcon, ClipIcon, Icon, MicIcon, type IconName } from './Icons';
 
 interface TaskCardProps {
   shoot: Shoot;
   /** Чья это карточка: у оператора первой идёт плашка оператора, у автора — автора */
   kind: 'operator' | 'author' | 'admin';
-  onOpen: (shoot: Shoot) => void;
+  /** Нажатие на карточку. Без него это уже открытая съёмка: ниже адреса видны ещё язык, группа и примечание */
+  onOpen?: (shoot: Shoot) => void;
+  /** Нажатие на оператора или автора (его телефон и съёмки) */
+  onOpenPerson?: (personId: string) => void;
   /** Перевод содержимого (тема, формат, ориентир) — по умолчанию без перевода */
   tr?: (text: string) => string;
   /** Нижняя часть: кнопка «Получил» у сотрудника, отметки у админа */
@@ -25,13 +29,39 @@ function timeRange(s: Shoot, fallback: string): string {
   return s.time_end ? `${s.time_start}–${s.time_end}` : s.time_start;
 }
 
-/** Карточка задания — одна для админа, оператора и автора. */
-export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskCardProps) {
+/** Этап съёмки плашкой — только показать: меняет его админ. */
+export function StagePill({ status }: { status: Shoot['status'] }) {
+  const { lang } = useI18n();
+  return (
+    <span class={`countdown-pill stage-pill ${status === 'cancelled' ? 'is-cancelled' : ''}`}>
+      <span class="status-dot" style={{ backgroundColor: getStatusMeta(status).color }} />
+      {statusLabel(status, lang)}
+    </span>
+  );
+}
+
+/** Строка «иконка + текст» под темой: адрес, язык, группа, примечание. */
+function Fact({ icon, children }: { icon: IconName; children: ComponentChildren }) {
+  return (
+    <span class="crew-address">
+      <span class="crew-address-icon">
+        <Icon name={icon} size={20} />
+      </span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Карточка задания — одна для админа, оператора и автора, на главной и в открытой съёмке. */
+export function TaskCard({ shoot, kind, onOpen, onOpenPerson, tr = (x) => x, children }: TaskCardProps) {
   const { data, now, mapProvider, currentProfile } = useApp();
   const { lang, t } = useI18n();
   const myPersonId = currentProfile?.person_id ?? null;
   const r = resolveShootEntities(shoot, data);
   const cd = countdownLabel(shoot.date, shoot.time_start, now, lang);
+  // Черновик, отменённая, отснятая: вместо обратного отсчёта — этап
+  const attend = isAttendStatus(shoot.status);
+  const live = cd.isLive && attend;
   const telHref = r.contact?.phone ? buildTelHref(r.contact.phone) : '';
   const mapHref = shoot.address ? buildMapUrl(shoot.address, shoot.landmark, mapProvider) : '';
   const order: Array<'operator' | 'author'> = kind === 'author' ? ['author', 'operator'] : ['operator', 'author'];
@@ -50,15 +80,26 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
         {list.length === 0 ? (
           <span class="crew-name-missing">{t('не назначен')}</span>
         ) : (
-          list.map((p) => (
-            <div key={p.id} class="bento-person">
-              <PersonAvatar person={p} size={list.length > 1 ? 34 : 40} />
-              <span class="bento-person-text">
-                <span class="bento-person-name">{p.full_name}</span>
-                {p.id === myPersonId && <span class="crew-me-badge">{t('Вы')}</span>}
-              </span>
-            </div>
-          ))
+          list.map((p) => {
+            const inner = (
+              <>
+                <PersonAvatar person={p} size={list.length > 1 ? 34 : 40} />
+                <span class="bento-person-text">
+                  <span class="bento-person-name">{p.full_name}</span>
+                  {p.id === myPersonId && <span class="crew-me-badge">{t('Вы')}</span>}
+                </span>
+              </>
+            );
+            return onOpenPerson ? (
+              <button key={p.id} type="button" class="bento-person bento-person--btn" onClick={() => onOpenPerson(p.id)}>
+                {inner}
+              </button>
+            ) : (
+              <div key={p.id} class="bento-person">
+                {inner}
+              </div>
+            );
+          })
         )}
       </div>
     );
@@ -66,25 +107,35 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
 
   return (
             <article
-              class={`crew-card ${cd.isLive ? 'is-soon' : ''}`}
-              role="button"
-              tabIndex={0}
+              class={`crew-card ${live ? 'is-soon' : ''} ${onOpen ? '' : 'is-open'} ${
+                shoot.status === 'cancelled' ? 'is-cancelled' : ''
+              }`}
               aria-label={tr(shoot.topic)}
-              onClick={() => onOpen(shoot)}
-              onKeyDown={(e) => {
-                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  onOpen(shoot);
-                }
-              }}
+              {...(onOpen && {
+                role: 'button',
+                tabIndex: 0,
+                onClick: () => onOpen(shoot),
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onOpen(shoot);
+                  }
+                },
+              })}
             >
               {/* 1. Когда — дата слева, отсчёт справа на одном уровне, ниже крупное время */}
               <div class="bento bento--when">
                 <div class="bento-when-top">
                   <span class="crew-date">{formatDayDate(shoot.date, lang)}</span>
-                  <span class={`countdown-pill ${cd.isLive ? 'is-live' : ''}`}>{cd.label}</span>
+                  {attend ? (
+                    <span class={`countdown-pill ${live ? 'is-live' : ''}`}>{cd.label}</span>
+                  ) : (
+                    <StagePill status={shoot.status} />
+                  )}
                 </div>
-                <div class="crew-time">{timeRange(shoot, t('Время уточняется'))}</div>
+                <div class={`crew-time ${shoot.time_end ? 'is-range' : ''}`}>
+                  {timeRange(shoot, t('Время уточняется'))}
+                </div>
               </div>
 
               {/* 2. С кем — оператор и автор, две равные плитки */}
@@ -100,19 +151,27 @@ export function TaskCard({ shoot, kind, onOpen, tr = (x) => x, children }: TaskC
                 <span class="bento-topic-text">{tr(shoot.topic)}</span>
                 {r.client && <span class="crew-client">{r.client.name}</span>}
                 {shoot.address && (
-                  <span class="crew-address">
-                    <span class="crew-address-icon">
-                      <PinIcon size={20} />
-                    </span>
-                    <span>
-                      <strong>{shoot.address}</strong>
-                      {shoot.landmark && (
-                        <span class="crew-landmark">
-                          ({t('ориентир')}: {tr(shoot.landmark)})
-                        </span>
-                      )}
-                    </span>
-                  </span>
+                  <Fact icon="pin">
+                    <strong>{shoot.address}</strong>
+                    {shoot.landmark && (
+                      <span class="crew-landmark">
+                        ({t('ориентир')}: {tr(shoot.landmark)})
+                      </span>
+                    )}
+                  </Fact>
+                )}
+                {!onOpen && shoot.language && (
+                  <Fact icon="speaker">
+                    {t('Язык')}: <strong>{shootLanguageLabel(shoot.language, lang)}</strong>
+                  </Fact>
+                )}
+                {!onOpen && shoot.crew.length > 0 && (
+                  <Fact icon="users">{shoot.crew.map((c) => `${c.role}: ${c.name}`).join(' · ')}</Fact>
+                )}
+                {!onOpen && shoot.notes.trim() && (
+                  <Fact icon="chat">
+                    <span class="crew-note">{tr(shoot.notes.trim())}</span>
+                  </Fact>
                 )}
               </div>
 

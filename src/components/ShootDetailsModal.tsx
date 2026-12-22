@@ -11,14 +11,9 @@ import {
 } from '../types/domain';
 import { buildMapUrl, MAP_PROVIDERS } from '../lib/maps';
 import { buildTelHref, buildTelegramPhoneHref, buildWhatsAppHref } from '../lib/phone';
-import {
-  buildShootIcs,
-  downloadTextFile,
-  formatShareSummary,
-  getStatusMeta,
-  resolveShootEntities,
-} from '../lib/shootFormatters';
-import { triggerHaptic, useApp } from '../lib/store';
+import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
+import { useApp } from '../lib/store';
+import { useShootActions } from '../lib/useShootActions';
 import { deleteAttachmentFile, uploadAttachments } from '../lib/attachments';
 import { AttachmentList, AttachmentPicker } from './Attachments';
 import { PersonAvatar } from './PersonAvatar';
@@ -90,14 +85,14 @@ export function ShootDetailsPanel({
   const [showPhoneActions, setShowPhoneActions] = useState(false);
   const [editState, setEditState] = useState<{ mode: 'edit' | 'reschedule'; focus?: ShootEditFocus } | null>(null);
   const [newCheckItem, setNewCheckItem] = useState('');
-  const [toast, setToast] = useState('');
+  const { toast, flashToast, copyText, shareSummary, exportIcs, toggleCheckItem, addCheckItem, saveNotes } =
+    useShootActions(liveForTr);
 
   if (!shoot) return null;
 
   const liveShoot = data.shoots.find((s) => s.id === shoot.id) ?? shoot;
   const resolved = resolveShootEntities(liveShoot, data);
   const status = getStatusMeta(liveShoot.status);
-  const history = data.history.filter((h) => h.shoot_id === liveShoot.id);
   const shootConflicts = conflictsByShoot.get(liveShoot.id) ?? [];
   const canEditShoots = canEditShoot(liveShoot);
   const openEdit = (focus?: ShootEditFocus) => setEditState({ mode: 'edit', focus });
@@ -117,56 +112,10 @@ export function ShootDetailsPanel({
       </button>
     ) : null;
 
-  const flashToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2200);
-  };
-
-  const copyText = async (text: string, msg: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      triggerHaptic(8);
-      flashToast(msg);
-    } catch {
-      flashToast(t('Не удалось скопировать'));
-    }
-  };
-
-  const handleShareSummary = async () => {
-    const summaryText = formatShareSummary(resolved);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: liveShoot.topic, text: summaryText });
-        return;
-      } catch {
-        // fallback to clipboard
-      }
-    }
-    await copyText(summaryText, t('Саммари скопировано'));
-  };
-
-  const handleExportIcs = () => {
-    const ics = buildShootIcs(resolved);
-    downloadTextFile(`shoot-${liveShoot.date || 'uruz'}.ics`, ics);
-    flashToast(t('Файл .ics скачан'));
-  };
-
-  const handleToggleChecklist = async (itemId: string) => {
-    const updated = liveShoot.checklist.map((item) =>
-      item.id === itemId ? { ...item, done: !item.done } : item
-    );
-    await updateShoot(liveShoot.id, { checklist: updated }, 'checklist_updated');
-  };
-
   const handleAddCheckItem = async (e: Event) => {
     e.preventDefault();
-    if (!newCheckItem.trim()) return;
-    const updated = [
-      ...liveShoot.checklist,
-      { id: `chk-${Date.now()}`, text: newCheckItem.trim(), done: false },
-    ];
     setNewCheckItem('');
-    await updateShoot(liveShoot.id, { checklist: updated }, 'checklist_updated');
+    await addCheckItem(newCheckItem);
   };
 
   const body = (
@@ -640,7 +589,7 @@ export function ShootDetailsPanel({
                   <input
                     type="checkbox"
                     checked={item.done}
-                    onChange={() => handleToggleChecklist(item.id)}
+                    onChange={() => toggleCheckItem(item.id)}
                   />
                   <span>{tr(item.text)}</span>
                 </label>
@@ -688,22 +637,17 @@ export function ShootDetailsPanel({
           class="notes-textarea"
           rows={3}
           value={liveShoot.notes}
-          onBlur={(e) => {
-            const val = (e.target as HTMLTextAreaElement).value;
-            if (val !== liveShoot.notes) {
-              updateShoot(liveShoot.id, { notes: val }, 'notes_updated');
-            }
-          }}
+          onBlur={(e) => saveNotes((e.target as HTMLTextAreaElement).value)}
           placeholder={t('Добавить заметку для команды…')}
         />
       </div>
 
       {/* Actions */}
       <div class="details-actions-grid">
-        <button type="button" class="btn btn-sm btn-secondary" onClick={handleShareSummary}>
+        <button type="button" class="btn btn-sm btn-secondary" onClick={shareSummary}>
           <Icon name="share" /> {t('Поделиться')}
         </button>
-        <button type="button" class="btn btn-sm btn-secondary" onClick={handleExportIcs}>
+        <button type="button" class="btn btn-sm btn-secondary" onClick={exportIcs}>
           <Icon name="calendar" /> {t('В календарь (.ics)')}
         </button>
         {canEditShoots && (
@@ -774,33 +718,7 @@ export function ShootDetailsPanel({
         <pre class="raw-text-box">{liveShoot.raw_text}</pre>
       )}
 
-      {history.length > 0 && (
-        <details class="history-details">
-          <summary>{t('История изменений')} ({history.length})</summary>
-          <ul class="history-list">
-            {history.slice(0, 20).map((h) => {
-              const lines = describeShootChanges(h.changes ?? {}, data);
-              const reason = typeof h.changes?._reason === 'string' ? h.changes._reason : '';
-              return (
-                <li key={h.id}>
-                  <strong>{h.changed_by_name}</strong> · {t(formatHistoryAction(h.action))} ·{' '}
-                  <span class="meta-muted">
-                    {formatShortDateTime(h.created_at, lang)}
-                  </span>
-                  {(lines.length > 0 || reason) && (
-                    <ul class="history-changes">
-                      {lines.map((l) => (
-                        <li key={l}>{translateChangeLine(lang, l)}</li>
-                      ))}
-                      {reason && <li>{t('Причина')}: {reason}</li>}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      )}
+      <ShootHistory shoot={liveShoot} />
     </div>
   );
 
@@ -836,6 +754,41 @@ export function ShootDetailsPanel({
       </Dialog>
       {editModal}
     </>
+  );
+}
+
+/** «История изменений»: кто, когда и что поменял. */
+export function ShootHistory({ shoot }: { shoot: Shoot }) {
+  const { data } = useApp();
+  const { lang, t } = useI18n();
+  const history = data.history.filter((h) => h.shoot_id === shoot.id);
+  if (history.length === 0) return null;
+  return (
+    <details class="history-details">
+      <summary>{t('История изменений')} ({history.length})</summary>
+      <ul class="history-list">
+        {history.slice(0, 20).map((h) => {
+          const lines = describeShootChanges(h.changes ?? {}, data);
+          const reason = typeof h.changes?._reason === 'string' ? h.changes._reason : '';
+          return (
+            <li key={h.id}>
+              <strong>{h.changed_by_name}</strong> · {t(formatHistoryAction(h.action))} ·{' '}
+              <span class="meta-muted">
+                {formatShortDateTime(h.created_at, lang)}
+              </span>
+              {(lines.length > 0 || reason) && (
+                <ul class="history-changes">
+                  {lines.map((l) => (
+                    <li key={l}>{translateChangeLine(lang, l)}</li>
+                  ))}
+                  {reason && <li>{t('Причина')}: {reason}</li>}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 

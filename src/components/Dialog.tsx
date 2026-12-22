@@ -8,7 +8,8 @@ interface DialogProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
-  variant?: 'modal' | 'sheet';
+  /** card — только сама карточка и крестик над ней; заголовок остаётся для программ чтения с экрана */
+  variant?: 'modal' | 'sheet' | 'card';
   children: ComponentChildren;
 }
 
@@ -103,7 +104,7 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
   return (
     <dialog
       ref={ref}
-      class={`anjom-dialog ${variant === 'sheet' ? 'anjom-dialog--sheet' : ''}`}
+      class={`anjom-dialog ${variant === 'modal' ? '' : `anjom-dialog--${variant}`}`}
       aria-labelledby={titleId}
       onClose={onClose}
       closedby="any"
@@ -111,7 +112,7 @@ export function Dialog({ open, onClose, title, subtitle, variant = 'modal', chil
       <div class="dialog-surface">
         <header class="dialog-header">
           <div class="dialog-title-wrap">
-            <h2 id={titleId} class="dialog-title">
+            <h2 id={titleId} class={variant === 'card' ? 'visually-hidden' : 'dialog-title'}>
               {title}
             </h2>
             {subtitle && <p class="dialog-subtitle">{subtitle}</p>}

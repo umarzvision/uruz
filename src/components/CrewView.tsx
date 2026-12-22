@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { PersonEntity, Shoot } from '../types/domain';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
-import { triggerHaptic, useApp } from '../lib/store';
-import { getActualShoots } from '../lib/upcoming';
+import { useApp } from '../lib/store';
+import { getActualShoots, isAssignedTo } from '../lib/upcoming';
 import { formatDayDate, translateNotification, useI18n } from '../lib/i18n';
 import { useContentTranslation } from '../lib/contentTranslation';
+import { CrewAck } from './CrewAck';
 import { TaskCard } from './TaskCard';
 import { Icon } from './Icons';
 import { enableNotificationsAndSync } from '../lib/notifications';
@@ -22,7 +23,6 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
     data,
     currentProfile,
     now,
-    acknowledgeShoot,
     updateMemberProfile,
     notifications,
     markNotificationRead,
@@ -34,11 +34,8 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
   const myPersonId = currentProfile?.person_id ?? null;
   const [scope, setScope] = useState<'mine' | 'all'>(() => (myPersonId ? 'mine' : 'all'));
 
-  const isMine = (s: Shoot) =>
-    Boolean(myPersonId) &&
-    (s.host_ids.includes(myPersonId!) ||
-      (s.operator_ids ?? []).includes(myPersonId!) ||
-      s.crew.some((c) => c.person_id === myPersonId));
+  const isMine = (s: Shoot) => isAssignedTo(s, myPersonId);
+  const isAcked = (s: Shoot) => Boolean(myPersonId && s.acknowledgements?.[myPersonId]);
 
   const actual = useMemo(() => getActualShoots(data.shoots, now), [data.shoots, now]);
   const visible = scope === 'mine' && myPersonId ? actual.filter(isMine) : actual;
@@ -66,22 +63,6 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
 
   const people = (ids: string[]) =>
     ids.map((id) => data.people.find((p) => p.id === id)).filter((p): p is PersonEntity => Boolean(p));
-
-  const ackTime = (shoot: Shoot): string | null => {
-    const at = myPersonId ? shoot.acknowledgements?.[myPersonId] : undefined;
-    if (!at) return null;
-    return new Intl.DateTimeFormat('ru-RU', {
-      timeZone: 'Asia/Dushanbe',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(at));
-  };
-
-  const handleAcknowledge = async (e: Event, shoot: Shoot) => {
-    e.stopPropagation();
-    triggerHaptic(12);
-    await acknowledgeShoot(shoot.id);
-  };
 
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState('');
@@ -173,25 +154,9 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
           </p>
         </div>
       ) : (
-        (() => {
-          const assigned = isMine(hero);
-          const acked = ackTime(hero);
-          return (
-            <TaskCard shoot={hero} kind={kind} onOpen={onOpenShoot} tr={tr}>
-              {/* Подтверждение получения — один раз, без возможности случайно «сбросить» задание */}
-              {assigned &&
-                (acked ? (
-                  <div class="crew-ack is-done" role="status">
-                    <Icon name="check" /> {t('Вы подтвердили')} · {acked}
-                  </div>
-                ) : (
-                  <button type="button" class="btn btn-primary crew-ack" onClick={(e) => handleAcknowledge(e, hero)}>
-                    <Icon name="check" /> {t('Получил, ознакомился')}
-                  </button>
-                ))}
-            </TaskCard>
-          );
-        })()
+        <TaskCard shoot={hero} kind={kind} onOpen={onOpenShoot} tr={tr}>
+          <CrewAck shoot={hero} />
+        </TaskCard>
       )}
 
       {rest.length > 0 && (
@@ -214,7 +179,7 @@ export function CrewView({ kind, onOpenShoot }: CrewViewProps) {
                     {hosts.length ? hosts.map(nameOf).join(', ') : '—'}
                   </span>
                   <span class="crew-row-topic">
-                    {isMine(s) && !ackTime(s) ? (
+                    {isMine(s) && !isAcked(s) ? (
                       <span class="crew-new-badge">{t('Новое')}</span>
                     ) : (
                       <span class="status-dot" style={{ backgroundColor: st.color }} />

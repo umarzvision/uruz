@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IMPORTANCE_META, PRIORITY_META, type Shoot } from '../types/domain';
 import { getStatusMeta, resolveShootEntities } from '../lib/shootFormatters';
 import { triggerHaptic, useApp } from '../lib/store';
@@ -43,7 +43,12 @@ export function CalendarView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  // Sync month when external date jump happens (e.g. clicking Date in ShootDetails)
+  // Дату выбрали здесь или пришли из карточки съёмки — показываем её месяц
+  useEffect(() => {
+    if (!selectedDate) return;
+    setCursor({ year: Number(selectedDate.slice(0, 4)), month: Number(selectedDate.slice(5, 7)) });
+  }, [selectedDate]);
+
   const effectiveYear = cursor.year;
   const effectiveMonth = cursor.month;
 
@@ -126,10 +131,7 @@ export function CalendarView({
               key={shoot.id}
               type="button"
               class="shoot-row-card"
-              onClick={() => {
-                setSheetOpen(false);
-                onOpenShoot(shoot);
-              }}
+              onClick={() => onOpenShoot(shoot)}
             >
               <div class="shoot-row-time">
                 <span>{shoot.time_start || '—:—'}</span>

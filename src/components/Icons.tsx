@@ -13,6 +13,7 @@ const PATHS = {
   chart: `<path d="M4 20h16M7.5 16v-4M12 16V7M16.5 16v-7"/>`,
   chat: `<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L5 20.5V17a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>`,
   check: `<path d="m5 12.5 4.5 4.5L19 7"/>`,
+  chevron: `<path d="m6 9 6 6 6-6"/>`,
   clapper: `<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3.4 9 2.9 5.6 19.7 3l.5 3.4z"/><path d="m7.7 4.8 2.1 3.5M12.8 4l2.1 3.5"/>`,
   clip: `<path d="m21 11.5-8.6 8.6a5.7 5.7 0 0 1-8.1-8.1l8.6-8.6a3.8 3.8 0 0 1 5.4 5.4l-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l8-8"/>`,
   clipboard: `<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 11h6M9 15h4"/>`,

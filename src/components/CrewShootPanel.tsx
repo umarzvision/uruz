@@ -27,7 +27,7 @@ interface CrewShootPanelProps {
 
 /**
  * Открытая съёмка у оператора и автора — та же карточка, что на главной.
- * Ниже кнопки «Получил»: кто подтвердил, а чек-лист и всё редкое спрятаны под «Подробнее».
+ * Кто подтвердил, чек-лист и всё редкое спрятаны под «Подробнее», чтобы карточка читалась с одного взгляда.
  */
 export function CrewShootPanel({
   shoot,
@@ -85,11 +85,8 @@ export function CrewShootPanel({
       <TaskCard shoot={live} kind={kind} tr={tr} onOpenPerson={(id) => onOpenEntity({ kind: 'person', id })}>
         <CrewAck shoot={live} />
 
-        <div class="task-section">
-          <AcknowledgementsBlock shoot={live} />
-          {/* Обычную принятую съёмку не подписываем, об остальном (перенесена, в пути) говорим */}
-          {isAttendStatus(live.status) && live.status !== 'confirmed' && <StagePill status={live.status} />}
-        </div>
+        {/* Обычную принятую съёмку не подписываем, об остальном (перенесена, в пути) говорим */}
+        {isAttendStatus(live.status) && live.status !== 'confirmed' && <StagePill status={live.status} />}
         <TaskMore shoot={live} canEdit={mine} tr={tr} actions={actions} />
       </TaskCard>
     </>
@@ -104,7 +101,7 @@ export function CrewShootPanel({
   );
 }
 
-/** Редкое: переписка с контактом, примечание, чек-лист, отправка, оригинал заявки, история. */
+/** Редкое: переписка с контактом, кто подтвердил, примечание, чек-лист, отправка, оригинал заявки, история. */
 function TaskMore({
   shoot,
   canEdit,
@@ -157,6 +154,8 @@ function TaskMore({
           </div>
         </div>
       )}
+
+      <AcknowledgementsBlock shoot={shoot} />
 
       {shoot.deadline_edit && (
         <div class="task-more-block">
